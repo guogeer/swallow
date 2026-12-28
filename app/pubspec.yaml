@@ -60,6 +60,11 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
+  # H5 测试用数据：scripts/h5_test.sh 构建前把 state/widget_data.json 复制为
+  # assets/widget_data.json，Web 数据层从 asset 读取（已在 .gitignore 中忽略）。
+  assets:
+    - assets/
+
   # To add assets to your application, add an assets section, like this:
   # assets:
   #   - images/a_dot_burr.jpeg

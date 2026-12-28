@@ -69,7 +69,8 @@ Plane 快照由 `plane_snapshot.py --apply` 原子产出，只含统计与我的
 口径为「指派给当前用户且状态组不在 已完成/已取消」，紧急/高优指 `urgent` / `high`；
 按优先级与最近更新排序，最多 40 条。采集走 `/api/v1/` REST（实例常量可用环境变量覆盖），
 key 从 `~/.workbuddy/yuyan/secrets/plane-apikey` 读取（600 权限，不入库）；
-每 3 小时自动化跑一次 `--apply` 再重建 `widget_data.py`，采集失败保留上一次快照。
+由 `scripts/scheduler_15m.py` 每 15 分钟随其它采集任务一起跑一次 `--apply`，随后统一重建
+`widget_data.py`（调度口径见 `SCHEDULE-定时任务规范-v1.0.md`）；采集失败保留上一次快照。
 
 ## 六、变更约定
 

@@ -1,22 +1,24 @@
 import 'dart:async';
-import 'dart:io' show Platform, exit;
 
 import 'package:flutter/material.dart';
 
+import 'src/app_env.dart';
 import 'src/cards.dart';
 import 'src/config.dart';
 import 'src/models.dart';
-import 'src/store.dart';
+import 'src/store_web.dart' if (dart.library.io) 'src/store.dart';
 import 'src/theme.dart';
-import 'src/window.dart';
+import 'src/window_web.dart' if (dart.library.io) 'src/window.dart';
 
-/// 雨燕 · 消息中心（Flutter 桌面小卡）
+/// 雨燕 · 消息中心（Flutter 桌面小卡 / Web(H5) 测试预览）
 ///
 /// 定位：消息中心。每个数据源一张汇总卡，点击展开卡内明细。
 /// 形态：右上角无边框置顶常驻小卡，收起 288 宽、展开 640×620，可拖动、位置自动恢复。
 /// 口径：只读 state/widget_data.json 与本地快照，不联网抓禅道、不改禅道；
 ///       180 秒检查 widget_data.json 里插件登记的 watch 路径，变化则重建并重载。
 /// 扩展：plugins/ 下加一个插件 .py，UI 自动多一张卡；收起态最多 3 张，展开态滚动展示全部。
+/// 测试：后续优先在 H5 验证布局（scripts/h5_test.sh），桌面仅做窗口层与拖动实机复核。
+///       桌面专有代码（dart:io / window_manager / MethodChannel）通过条件导入隔离。
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -45,7 +47,8 @@ class YuyanApp extends StatefulWidget {
 
 class _YuyanAppState extends State<YuyanApp> {
   late YuyanData _data;
-  bool _expanded = false;
+  // H5 测试可用 ?expanded=1 直接以展开态启动，便于截图回归两种形态。
+  bool _expanded = isWeb && Uri.base.queryParameters['expanded'] == '1';
   bool _refreshing = false;
   int _lastMtime = 0;
   Timer? _timer;
@@ -54,6 +57,7 @@ class _YuyanAppState extends State<YuyanApp> {
   void initState() {
     super.initState();
     _data = widget.initial;
+    if (_expanded) widget.win.expanded = true;
     _lastMtime = widget.store.mtime();
     _timer = Timer.periodic(
       const Duration(seconds: YuyanConfig.refreshSeconds),
@@ -61,7 +65,7 @@ class _YuyanAppState extends State<YuyanApp> {
     );
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       await _applyWindow();
-      if (Platform.environment['YUYAN_SELFTEST'] == '1') await _runSelftest();
+      if (selftestEnabled) await _runSelftest();
     });
   }
 
@@ -101,7 +105,7 @@ class _YuyanAppState extends State<YuyanApp> {
     await _refresh();
     log('刷新完成，自检通过');
     await wait(200);
-    exit(0);
+    exitApp();
   }
 
   @override
@@ -142,6 +146,23 @@ class _YuyanAppState extends State<YuyanApp> {
 
   @override
   Widget build(BuildContext context) {
+    // 透明画布恒为 640x620，卡片按 cardRect 定位；其余区域透明且点击穿透。
+    final canvas = SizedBox(
+      width: YuyanConfig.canvasWidth,
+      height: YuyanConfig.canvasHeight,
+      child: Stack(
+        children: [
+          Positioned.fromRect(
+            rect: widget.win.cardRect,
+            child: Container(
+              color: YuyanColors.outer,
+              padding: const EdgeInsets.all(10),
+              child: _cardShell(),
+            ),
+          ),
+        ],
+      ),
+    );
     return MaterialApp(
       debugShowCheckedModeBanner: false,
       theme: ThemeData.dark(useMaterial3: false).copyWith(
@@ -149,19 +170,23 @@ class _YuyanAppState extends State<YuyanApp> {
       ),
       home: Scaffold(
         backgroundColor: YuyanColors.outer,
-        // 透明画布恒为 640x620，卡片按 cardRect 定位；其余区域透明且点击穿透。
-        body: Stack(
-          children: [
-            Positioned.fromRect(
-              rect: widget.win.cardRect,
-              child: Container(
-                color: YuyanColors.outer,
-                padding: const EdgeInsets.all(10),
-                child: _cardShell(),
-              ),
-            ),
-          ],
-        ),
+        body: isWeb
+            // H5 测试页：把恒定画布居中放进深色容器，尺寸与桌面窗口完全一致。
+            ? Center(
+                child: Container(
+                  width: YuyanConfig.canvasWidth,
+                  height: YuyanConfig.canvasHeight,
+                  decoration: BoxDecoration(
+                    color: const Color(0xff101115),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                        color: const Color(0x33ffffff), width: 0.5),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: canvas,
+                ),
+              )
+            : Stack(children: [canvas]),
       ),
     );
   }

@@ -46,3 +46,6 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# H5 测试时从运行时快照复制进来的数据（构建产物，不入库）
+/assets/widget_data.json

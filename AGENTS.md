@@ -6,6 +6,14 @@
 
 通用规范与技能真源为 `../awesome-project-template`（`docs/conventions/`、`skills/`），本仓库不维护副本。文档分层与写作口径遵循其 `docs/conventions/documentation.md`。
 
+## 测试约定
+
+Flutter 支持 Web(H5)，消息中心的**布局与卡片改造后续优先在 H5 验证**：在仓库根用
+`scripts/h5_test.sh`（`--shot` 截图、`--expanded` 展开态、`--serve` 本地预览），
+完整口径与验收清单见 `doc/TEST-消息中心H5测试约定-v1.0.md`。桌面只复核窗口层专属项
+（透明画布、XShape、原生拖动、位置恢复、冷启动与自检）。桌面专有 API 必须留在条件导入的
+桌面层，Web stub 保持同名同签名。
+
 ## 仓库边界
 
 - `doc/` 只放设计规则、业务口径、运维约定与有回溯价值的历史结论；代码细节留在源码及其注释 / docstring，不写进规范文档。

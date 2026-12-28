@@ -2,7 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' show Offset;
 
-import 'config.dart';
+import 'config_paths.dart';
 import 'models.dart';
 
 /// 数据层：只读本地快照与晨报产物，不联网、不加载禅道凭证、不改禅道。
@@ -16,7 +16,7 @@ class YuyanStore {
 
   Future<YuyanData> load() async {
     try {
-      final d = YuyanData.parse(await File(YuyanConfig.dataFile).readAsString());
+      final d = YuyanData.parse(await File(YuyanPaths.dataFile).readAsString());
       _watchFiles = d.watchFiles;
       return d;
     } catch (e) {
@@ -37,15 +37,15 @@ class YuyanStore {
     }
 
     int latest = [
-      t(YuyanConfig.dataFile),
-      t(YuyanConfig.snapshotFile),
-      t(YuyanConfig.mailSnapshotFile),
+      t(YuyanPaths.dataFile),
+      t(YuyanPaths.snapshotFile),
+      t(YuyanPaths.mailSnapshotFile),
     ].reduce((x, y) => x > y ? x : y);
     for (final rel in _watchFiles) {
       if (rel.isEmpty) continue;
       final clean = rel.endsWith('/') ? rel.substring(0, rel.length - 1) : rel;
       if (clean.isEmpty) continue;
-      final p = '${YuyanConfig.home}/$clean'
+      final p = '${YuyanPaths.home}/$clean'
           .replaceAll('/', Platform.pathSeparator);
       final v = t(p);
       if (v > latest) latest = v;
@@ -57,9 +57,9 @@ class YuyanStore {
   Future<bool> rebuild() async {
     try {
       final r = await Process.run(
-        YuyanConfig.pythonExe,
-        [YuyanConfig.dataScript],
-        workingDirectory: YuyanConfig.home,
+        YuyanPaths.pythonExe,
+        [YuyanPaths.dataScript],
+        workingDirectory: YuyanPaths.home,
       );
       if (r.exitCode != 0) {
         _log('数据重建跳过：${r.stderr.toString().trim().substring(0, r.stderr.toString().trim().length > 160 ? 160 : r.stderr.toString().trim().length)}');
@@ -74,7 +74,7 @@ class YuyanStore {
   /// 收起态左上角锚点；无文件返回 null（由窗口层用默认右上角）。
   Future<Offset?> loadPosition() async {
     try {
-      final raw = jsonDecode(await File(YuyanConfig.positionFile).readAsString());
+      final raw = jsonDecode(await File(YuyanPaths.positionFile).readAsString());
       if (raw is Map && raw['x'] is num && raw['y'] is num) {
         return Offset((raw['x'] as num).toDouble(), (raw['y'] as num).toDouble());
       }
@@ -84,8 +84,8 @@ class YuyanStore {
 
   Future<void> savePosition(Offset p) async {
     try {
-      await Directory(YuyanConfig.stateDir).create(recursive: true);
-      await File(YuyanConfig.positionFile)
+      await Directory(YuyanPaths.stateDir).create(recursive: true);
+      await File(YuyanPaths.positionFile)
           .writeAsString(jsonEncode({'x': p.dx.round(), 'y': p.dy.round()}));
     } catch (e) {
       _log('位置保存失败：$e');

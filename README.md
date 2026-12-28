@@ -11,14 +11,16 @@
 
 ## 代码与运行时目录
 
-**仓库是源码真源，本机 `~/.workbuddy/` 是运行时副本，路径保持不变**——每日自动化、桌面小卡、凭据文件与构建产物都依赖这些绝对路径，因此本机目录不迁移、不改名。
+**仓库是源码真源，本机 `~/.workbuddy/` 是运行时副本，路径保持不变**——定时调度、桌面小卡、凭据文件与构建产物都依赖这些绝对路径，因此本机目录不迁移、不改名。
 
 | 仓库路径 | 本机运行时路径 | 说明 |
 | --- | --- | --- |
-| `scripts/mail_triage.py` | `~/.workbuddy/mail-triage/mail_triage.py` | 邮箱自动整理（每日 09:00） |
+| `scripts/mail_triage.py` | `~/.workbuddy/mail-triage/mail_triage.py` | 邮箱自动整理（15 分钟统一调度） |
+| `scripts/scheduler_15m.py` | `~/.workbuddy/yuyan/scheduler_15m.py` | 15 分钟统一调度器，开机自启 + 自动化保活 |
 | `scripts/widget_data.py` | `~/.workbuddy/yuyan/widget_data.py` | 小卡统一数据契约层，按自身所在目录读 `state/`、`reports/` |
 | `scripts/zentao_report.py` | `~/.workbuddy/yuyan/zentao_report.py` | 禅道 Bug 晨报，凭证走环境变量、不落盘 |
-| `scripts/plane_snapshot.py` | `~/.workbuddy/yuyan/plane_snapshot.py` | Plane 工单快照采集（每 3 小时），key 走本机 `secrets/plane-apikey` |
+| `scripts/plane_snapshot.py` | `~/.workbuddy/yuyan/plane_snapshot.py` | Plane 工单快照采集，key 走本机 `secrets/plane-apikey` |
+| `scripts/h5_test.sh` | —（仓库内开发工具） | H5 测试入口：同步数据 + `flutter build web --release` + 无头截图 |
 | `scripts/start_widget.sh` | `~/.workbuddy/yuyan/start_widget.sh` | 桌面小卡 Linux 入口 |
 | `scripts/plugins/` | `~/.workbuddy/yuyan/plugins/` | 消息中心数据源插件，宿主自动发现；接入约定见插件规范 |
 | `app/` | `~/.workbuddy/yuyan/app/` | Flutter 工程，构建产物 `build/` 只在本机 |
@@ -31,7 +33,7 @@
 
 该文档**只记录敏感账号标识**（邮箱账号）与密钥位置指引；不含密码 / 授权码，也不放接入参数。
 
-邮箱服务、IMAP 主机与端口、登录用户名等非敏感接入参数，以及原本混在云文档里的整理规则、整理结果、每日自动化约定，均已迁入本仓库 `doc/`。
+邮箱服务、IMAP 主机与端口、登录用户名等非敏感接入参数，以及原本混在云文档里的整理规则、整理结果、定时调度约定，均已迁入本仓库 `doc/`。
 
 ## 密钥在哪
 
@@ -41,8 +43,10 @@
 
 | 文档 | 内容 |
 | --- | --- |
-| [MAIL-邮箱自动整理规范-v1.0.md](doc/MAIL-邮箱自动整理规范-v1.0.md) | 自动标记已读的口径、接入参数、操作方式、脚本与每日自动化约定 |
+| [MAIL-邮箱自动整理规范-v1.0.md](doc/MAIL-邮箱自动整理规范-v1.0.md) | 自动标记已读的口径、接入参数、操作方式与定时调度约定 |
+| [SCHEDULE-定时任务规范-v1.0.md](doc/SCHEDULE-定时任务规范-v1.0.md) | 15 分钟统一调度的平台限制、双通道兜底、任务清单与命令 |
 | [PLUGIN-消息中心数据源插件规范-v1.0.md](doc/PLUGIN-消息中心数据源插件规范-v1.0.md) | 新数据源如何以插件接入、卡片布局约束与刷新链路 |
+| [TEST-消息中心H5测试约定-v1.0.md](doc/TEST-消息中心H5测试约定-v1.0.md) | 后续布局/卡片改造优先在 H5 验证的口径、命令与验收清单 |
 | [MAIL-20261228-首次整理结果.md](doc/MAIL-20261228-首次整理结果.md) | 2026-12-28 首次整理的一次性结果（历史归档，不再维护） |
 
 ## 通用规范
