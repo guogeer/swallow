@@ -7,7 +7,7 @@
 - **只放**设计规则、业务口径、运维约定与有回溯价值的历史结论（当前为工作邮箱自动整理相关）。
 - **不放**账号、密码 / 授权码、凭据文件、`.env`、日志与本地状态快照。
 - 运行时文件（晨报、桌面小卡、邮件整理脚本等）在 `~/.workbuddy/` 下，不在本仓库；本仓库只承载其规范与口径。
-- **只有账号 / 密码 / 密钥这类敏感数据才存云文档**，其余一律进本仓库；边界与后续落法见 [GENERAL-项目通用规范-v1.0.md](doc/GENERAL-项目通用规范-v1.0.md)。
+- **只有账号 / 密码 / 密钥这类敏感数据才存云文档**，其余一律进本仓库；这是所有项目共用的通用口径，真源为 `../awesome-project-template/docs/conventions/sensitive-data-placement.md`，本仓库只写项目特有约定。
 
 ## 账号信息在哪
 
@@ -25,10 +25,9 @@
 
 | 文档 | 内容 |
 | --- | --- |
-| [GENERAL-项目通用规范-v1.0.md](doc/GENERAL-项目通用规范-v1.0.md) | **规范总纲**：什么放云文档、什么进仓库，文档分层与后续新增内容的落地规则 |
 | [MAIL-邮箱自动整理规范-v1.0.md](doc/MAIL-邮箱自动整理规范-v1.0.md) | 自动标记已读的口径、接入参数、操作方式、脚本与每日自动化约定 |
 | [MAIL-20261228-首次整理结果.md](doc/MAIL-20261228-首次整理结果.md) | 2026-12-28 首次整理的一次性结果（历史归档，不再维护） |
 
 ## 通用规范
 
-通用规范与技能真源为 `../awesome-project-template`（`docs/conventions/`、`skills/`），本仓库不维护副本；文档写作口径遵循其 `docs/conventions/documentation.md`。
+通用规范与技能真源为 `../awesome-project-template`（`docs/conventions/`、`skills/`），本仓库**不维护副本**：文档写作口径遵循其 `docs/conventions/documentation.md`，敏感数据与资料归属遵循其 `docs/conventions/sensitive-data-placement.md`。

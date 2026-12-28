@@ -4,7 +4,7 @@
 
 ## 一、账号、接入参数与凭据
 
-非敏感接入参数记在本仓库，真源即本节；云文档只放敏感数据（口径见 [GENERAL-项目通用规范-v1.0.md](GENERAL-项目通用规范-v1.0.md)）。
+非敏感接入参数记在本仓库，真源即本节；云文档只放敏感数据（通用口径见 `../awesome-project-template/docs/conventions/sensitive-data-placement.md`）。
 
 | 项目 | 内容 |
 | --- | --- |
