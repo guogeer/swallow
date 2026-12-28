@@ -1,0 +1,17 @@
+# 凭据与本地配置
+credentials.json
+.env
+.env.*
+!.env.example
+*.key
+*.pem
+
+# 运行时产物
+__pycache__/
+*.py[cod]
+*.log
+state/
+reports/
+build/
+.dart_tool/
+.venv/
