@@ -1,13 +1,27 @@
 # 雨燕（swallow）
 
-个人助手「雨燕」项目的**规范与文档真源**。
+个人助手「雨燕」项目的**源码与规范真源**。
 
 ## 这个仓库放什么
 
-- **只放**设计规则、业务口径、运维约定与有回溯价值的历史结论（当前为工作邮箱自动整理相关）。
-- **不放**账号、密码 / 授权码、凭据文件、`.env`、日志与本地状态快照。
-- 运行时文件（晨报、桌面小卡、邮件整理脚本等）在 `~/.workbuddy/` 下，不在本仓库；本仓库只承载其规范与口径。
+- **源码**：`scripts/`（Python 脚本与启动入口）、`app/`（Flutter/Dart 桌面小卡工程）。
+- **规范文档**：`doc/` 下的设计规则、业务口径、运维约定与有回溯价值的历史结论。
+- **不放**账号、密码 / 授权码、凭据文件、`.env`、日志、本地状态快照与构建产物。
 - **只有账号 / 密码 / 密钥这类敏感数据才存云文档**，其余一律进本仓库；这是所有项目共用的通用口径，真源为 `../awesome-project-template/docs/conventions/sensitive-data-placement.md`，本仓库只写项目特有约定。
+
+## 代码与运行时目录
+
+**仓库是源码真源，本机 `~/.workbuddy/` 是运行时副本，路径保持不变**——每日自动化、桌面小卡、凭据文件与构建产物都依赖这些绝对路径，因此本机目录不迁移、不改名。
+
+| 仓库路径 | 本机运行时路径 | 说明 |
+| --- | --- | --- |
+| `scripts/mail_triage.py` | `~/.workbuddy/mail-triage/mail_triage.py` | 邮箱自动整理（每日 09:00） |
+| `scripts/widget_data.py` | `~/.workbuddy/yuyan/widget_data.py` | 小卡统一数据契约层，按自身所在目录读 `state/`、`reports/` |
+| `scripts/zentao_report.py` | `~/.workbuddy/yuyan/zentao_report.py` | 禅道 Bug 晨报，凭证走环境变量、不落盘 |
+| `scripts/start_widget.sh` | `~/.workbuddy/yuyan/start_widget.sh` | 桌面小卡 Linux 入口 |
+| `app/` | `~/.workbuddy/yuyan/app/` | Flutter 工程，构建产物 `build/` 只在本机 |
+
+改代码在仓库改，然后 `./scripts/sync_runtime.sh --apply` 单向同步回本机；默认不带参数是 dry-run 预览。同步脚本刻意不用 `--delete`，本机 `state/`、`reports/`、`build/`、`.venv/`、`credentials.json` 等运行时产物一律不触碰。
 
 ## 账号信息在哪
 
