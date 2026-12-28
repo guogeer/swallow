@@ -17,20 +17,43 @@
 
 ## 二、自动标记为已读的范围
 
-命中以下任一条件即视为「系统自动通知」，标记为已读：
+命中以下任一条件即视为「没啥意义的通知邮件」，标记为已读。**口径两轮确认**：首版只标
+4 个系统自动通知发件人 + 主题含「提测」；2026-12-28 二轮由账号本人勾选 4 类候选后放宽，
+**此前明确保留的 HR / 合规 / 工资条自本轮起一并标记**。
 
-| 发件人 | 类别 |
-| --- | --- |
-| `buglist@ubtrobot.com` | 禅道 BUG 通知 |
-| `monitor@monitor.aliyun.com` | 阿里云监控报警 |
-| `git.institute@ubtrobot.com` | Git 平台通知 |
-| `it@ubtrobot.com` | IT 归档 / 审批提醒 |
+### 2.1 发件人白名单（`AUTO_SENDERS`）
 
-另：主题含「提测」的邮件（版本提测）也归入自动标记范围。
+| 分组 | 发件人 | 类别 |
+| --- | --- | --- |
+| 首版系统通知 | `buglist@ubtrobot.com` | 禅道 BUG 通知 |
+| | `monitor@monitor.aliyun.com` | 阿里云监控报警 |
+| | `git.institute@ubtrobot.com` | Git 平台通知 |
+| | `it@ubtrobot.com` | IT 归档 / 审批提醒 |
+| 二轮：系统机器人 / 外部订阅 | `noreply-performance@mail.feishu.cn` | 飞书绩效系统提醒 |
+| | `oneid_service@tencent.com` | 腾讯企业邀请通知 |
+| | `cloud_noreply@tencent.com` | 腾讯云系统通知 |
+| | `bagelnet@substack.com` | 外部订阅简报 |
+| 二轮：内部群发职能地址 | `hr@ubtrobot.com` | HR 全员通知 |
+| | `op.mgmt@ubtrobot.com` | 流程发布通知 |
+| | `compliance@ubtrobot.com` | 合规全员通知 |
+| | `ubtech.finance@ubtrobot.com` | 财务流程提醒 |
+| | `cb@ubtrobot.com` | 薪酬福利与工资条 |
+| | `ca@ubtrobot.com` | 行政放假通知 |
+| | `znyj@ubtrobot.com` | 内购福利活动 |
+| | `ad@ubtrobot.com` | 行政盘点通知 |
+| | `jobs@ubtrobot.com` | 校招内推通知 |
 
-**保留未读**：同事人工邮件、HR / 合规 / 工资条、评审与会议等非上述类别。
+### 2.2 主题特征（`AUTO_SUBJECT_KEYWORDS`）
 
-规则变更时改脚本中的判定口径及其 docstring，并同步更新本文表格与口径说明。
+针对来自**个人地址**的群发周知，只匹配明确的周知措辞，避免误标同事工作往来里
+常见的「通知 / 发布 / 流程」字样：`培训同步`、`上线周知`、`【重要通知】`、
+`流程相关事项通知`、`欢迎加入`。另有主题含「提测」归入版本提测。
+
+### 2.3 保留未读
+
+同事人工往来：部署申请、测试报告、发布评审 / 会议纪要、环境信息与数据报表等。
+规则变更时改脚本中的判定口径及其 docstring，并同步更新本文表格、口径说明与
+`scripts/plugins/mail.py` 的展开态规则摘要 / note。
 
 ## 三、操作方式与安全边界
 

@@ -1,13 +1,24 @@
 #!/usr/bin/env python3
-"""工作邮箱自动整理：把系统自动通知与版本提测邮件标记已读，并汇总剩余未读。
+"""工作邮箱自动整理：把「没啥意义的通知邮件」标记已读，并汇总剩余未读。
 
-口径（2026-12-28 与用户确认）：
+口径（2026-12-28 首版与用户确认，同日二轮放宽）：
+  标记已读 = AUTO_SENDERS 自动通知发件人 + AUTO_SUBJECT_KEYWORDS 主题特征 + 主题含「提测」
+  首版 4 个：禅道 BUG / 阿里云监控 / Git 平台 / IT 归档审批
+  二轮新增（用户明确勾选 4 类，含此前保留的 HR/合规/工资条，本轮起一并标记）：
+    - 系统机器人与外部订阅：飞书绩效、腾讯 OneID/云、Substack 简报
+    - 内部群发职能地址：HR、流程发布、合规、财务、薪酬福利(cb,含工资条)、
+      行政放假(ca)、内购福利(znyj)、资产盘点(ad)、校招内推(jobs)
+    - 来自个人地址的群发周知主题：培训同步、上线周知、重要通知、
+      财务流程相关事项通知、欢迎加入
+  保留未读 = 同事人工往来（部署申请、测试报告、评审/会议纪要、环境信息等）
+
+原口径明细：
   标记已读 = 以下自动通知发件人 + 主题含「提测」
     buglist@ubtrobot.com         禅道 BUG 邮箱
     monitor@monitor.aliyun.com   阿里云监控报警
     git.institute@ubtrobot.com    Git 平台通知
     it@ubtrobot.com              IT 归档/审批提醒
-  保留未读 = 同事人工邮件、HR/合规/工资条、评审/会议等非上述类别
+  首版曾保留 HR/合规/工资条未读，二轮起按用户确认放宽为标记已读
 
 用法：
   python3 mail_triage.py --dry-run   # 只统计，不改状态、不写快照
@@ -36,11 +47,37 @@ CRED_FILE = os.path.expanduser('~/.workbuddy/mail-triage/credentials.json')
 SNAPSHOT = os.path.expanduser('~/.workbuddy/yuyan/state/mail_snapshot.json')
 
 AUTO_SENDERS = {
+    # 首版：系统自动通知
     'buglist@ubtrobot.com': '禅道 BUG 通知',
     'monitor@monitor.aliyun.com': '阿里云监控报警',
     'git.institute@ubtrobot.com': 'Git 平台通知',
     'it@ubtrobot.com': 'IT 归档/审批提醒',
+    # 二轮：系统机器人与外部订阅
+    'noreply-performance@mail.feishu.cn': '飞书绩效系统提醒',
+    'oneid_service@tencent.com': '腾讯企业邀请通知',
+    'cloud_noreply@tencent.com': '腾讯云系统通知',
+    'bagelnet@substack.com': '外部订阅简报',
+    # 二轮：内部群发职能地址（cb@ 含工资条，用户明确放宽）
+    'hr@ubtrobot.com': 'HR 全员通知',
+    'op.mgmt@ubtrobot.com': '流程发布通知',
+    'compliance@ubtrobot.com': '合规全员通知',
+    'ubtech.finance@ubtrobot.com': '财务流程提醒',
+    'cb@ubtrobot.com': '薪酬福利与工资条',
+    'ca@ubtrobot.com': '行政放假通知',
+    'znyj@ubtrobot.com': '内购福利活动',
+    'ad@ubtrobot.com': '行政盘点通知',
+    'jobs@ubtrobot.com': '校招内推通知',
 }
+
+# 二轮：来自个人地址的群发周知，按主题特征识别（关键词, 类别名）。
+# 只列明确的周知类措辞，避免把同事工作往来里的「通知 / 发布 / 流程」误标。
+AUTO_SUBJECT_KEYWORDS = (
+    ('培训同步', '培训同步周知'),
+    ('上线周知', '上线周知'),
+    ('【重要通知】', '重要通知'),
+    ('流程相关事项通知', '财务流程通知'),
+    ('欢迎加入', '组织欢迎通知'),
+)
 
 
 def dec(s):
@@ -60,6 +97,9 @@ def addr(s):
 def classify(from_addr, subject):
     if from_addr in AUTO_SENDERS:
         return AUTO_SENDERS[from_addr]
+    for kw, label in AUTO_SUBJECT_KEYWORDS:
+        if kw in subject:
+            return label
     if '提测' in subject:
         return '版本提测'
     return None
