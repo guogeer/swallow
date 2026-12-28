@@ -26,8 +26,10 @@
    `python3 widget_data.py --list-plugins` 确认被发现、`python3 widget_data.py` 重建数据。
 5. 字段级契约以 `widget_data.py` 与 `plugins/README.md` 的 docstring 为准，本文不重复代码细节。
 
-宿主会补齐插件漏写的 `id` / `name` / `badge` / `metrics` / `hint` / `detail` 等字段，
+宿主会补齐插件漏写的 `id` / `name` / `badge` / `subtitle` / `metrics` / `hint` / `detail` 等字段，
 单卡只展示前两个 `metric`，`tone=danger` 标红；`detail.all_label` 可覆盖「完整待办清单」标题。
+`subtitle` 为可选的卡片副标题标识（如具体邮箱地址）：非空时卡片标题下方显示
+「subtitle · HH:mm」，为空则保持「更新时间 · 雨燕」，其它数据源不受影响。
 
 **单个插件加载或构建抛异常会被宿主捕获并打印到 stderr，其余卡片照常渲染**——
 新增数据源不得影响已有消息。
@@ -57,12 +59,17 @@ Flutter 每 180 秒比较这些路径的 mtime，变化即调用 `widget_data.py
 
 | id | 名称 | 输入 | 产出 |
 | --- | --- | --- | --- |
-| `zentao` | 禅道 Bug 晨报 | `state/last_snapshot.json` + `reports/*.md` | 当前待办 / 需优先处理，明细含优先处理、完整清单与分布 |
-| `mail` | 工作邮箱 | `state/mail_snapshot.json` | 待留意未读 / 本次已标记，明细含最近未读邮件与发件人分布 |
+| `zentao` | 禅道 Bug 速览 | `state/last_snapshot.json` + `reports/*.md` | 当前待办 / 需优先处理，明细含优先处理、完整清单与分布 |
+| `mail` | 工作邮箱 | `state/mail_snapshot.json` | 待留意未读 / 本次已标记，副标题显示具体邮箱地址，明细含账号行、最近未读邮件与发件人分布 |
 | `plane` | Plane 工单 | `state/plane_snapshot.json` | 我的待办 / 紧急高优，明细含优先处理、我的待办工单与状态/优先级分布 |
 
-邮箱快照由 `mail_triage.py --apply` 原子产出，只含统计与最近 25 封未读头部信息，
-不含密码与正文；整理规则与自动化约定见 `MAIL-邮箱自动整理规范-v1.0.md`。
+邮箱快照由 `mail_triage.py --apply` 原子产出，只含 `account` 账号标识、统计与最近 25 封
+未读头部信息，不含密码与正文；插件把 `account` 写入 `source.subtitle`，因此卡片上直接显示
+具体邮箱地址（账号标识非敏感数据，插件不读取凭据文件）。整理规则与自动化约定见
+`MAIL-邮箱自动整理规范-v1.0.md`。
+
+`zentao` 卡片名不再叫「晨报」：快照由 15 分钟统一调度刷新，展示的是每次刷新的即时待办，
+而非每天一次的早报；`reports/YYYY-MM-DD.md` 报告文件与 `zentao_report.py` 仍沿用旧名。
 
 Plane 快照由 `plane_snapshot.py --apply` 原子产出，只含统计与我的待办工单头部
 （序号、标题、状态、优先级、标签、更新日期、网页链接），不含 API key 与描述正文。

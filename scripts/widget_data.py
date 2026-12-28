@@ -14,7 +14,8 @@
 
 输出契约（schema 1）
     schema, generated_at, sources[], plugins[], watch[]
-    source: id, name, badge, updated_at, link, metrics[], hint, detail{}
+    source: id, name, badge, updated_at, link, subtitle, metrics[], hint, detail{}
+           subtitle 可选，卡片副标题（如具体邮箱地址），为空时 UI 显示「时间 · 雨燕」
 """
 
 import glob
@@ -116,6 +117,7 @@ def _normalize(src: dict, plugin: dict) -> dict:
             s[k] = v
     s.setdefault("updated_at", "")
     s.setdefault("link", "")
+    s.setdefault("subtitle", "")
     s.setdefault("hint", "")
     if not isinstance(s.get("metrics"), list):
         s["metrics"] = []

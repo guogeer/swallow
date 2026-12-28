@@ -83,6 +83,7 @@ class Source {
     this.badge = '',
     this.updatedAt = '',
     this.link = '',
+    this.subtitle = '',
     this.hint = '',
     this.metrics = const [],
     required this.detail,
@@ -93,6 +94,8 @@ class Source {
   final String badge;
   final String updatedAt;
   final String link;
+  /// 卡片副标题的补充信息（如具体邮箱地址）；由插件的 source.subtitle 提供。
+  final String subtitle;
   final String hint;
   final List<Metric> metrics;
   final Detail detail;
@@ -105,6 +108,7 @@ class Source {
       badge: _str(raw['badge']),
       updatedAt: _str(raw['updated_at']),
       link: _str(raw['link']),
+      subtitle: _str(raw['subtitle']),
       hint: _str(raw['hint']),
       metrics: (raw['metrics'] is List)
           ? (raw['metrics'] as List)
@@ -123,6 +127,22 @@ class Source {
         0, updatedAt.replaceFirst('T', ' ').length > 16
             ? 16
             : updatedAt.replaceFirst('T', ' ').length);
+  }
+
+  /// 短时钟（2026-12-28 17:18 → 17:18），用于副标题空间紧张时。
+  String get shortClock {
+    final t = shortTime;
+    return t.length >= 16 ? t.substring(11, 16) : t;
+  }
+
+  /// 卡片标题下方的副标题：有 subtitle 时展示具体标识（如邮箱地址）+ 短时钟，
+  /// 否则保持原来的「时间 · 雨燕」，其它数据源不受影响。
+  String get subtitleLine {
+    final t = shortTime;
+    if (subtitle.isNotEmpty) {
+      return shortClock.isEmpty ? subtitle : '$subtitle · $shortClock';
+    }
+    return t.isEmpty ? '雨燕' : '$t · 雨燕';
   }
 }
 

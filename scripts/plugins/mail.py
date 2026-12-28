@@ -2,6 +2,8 @@
 
 读 mail_triage.py --apply 产出的本地快照 state/mail_snapshot.json
 （仅统计与最近未读头部，不含密码/正文），完全离线。
+快照里的 account 字段写入 source.subtitle，卡片副标题显示具体邮箱地址，
+这样多邮箱接入后能一眼区分是哪一只邮箱；账号非敏感标识，不需读取凭据文件。
 快照不存在时返回 None，桌面壳不渲染该卡。
 """
 
@@ -51,12 +53,15 @@ def build(ctx: Context) -> dict | None:
     marked = int(s.get("marked_read", 0))
     before = int(s.get("unseen_before", 0))
     recent = s.get("recent", [])[:25]
+    account = str(s.get("account") or "").strip()
     return {
         "id": META["id"],
         "name": META["name"],
         "badge": META["badge"],
         "updated_at": s.get("generated_at", ""),
         "link": MAIL_WEB,
+        # 卡片副标题显示具体邮箱；为空时 UI 回退到「时间 · 雨燕」
+        "subtitle": account,
         "metrics": [
             metric("待留意未读", after),
             metric("本次已标记", marked),
@@ -65,10 +70,11 @@ def build(ctx: Context) -> dict | None:
         "hint": f"标记 {marked} 封 · 余 {after} 封待留意",
         "detail": detail(
             summary=[
+                f"邮箱：{account}" if account else "邮箱：未标注",
                 f"待留意未读 {after} 封",
                 f"本次标记已读 {marked} 封",
                 "规则：禅道/监控/Git/IT 自动通知 + 版本提测",
-                "每日 09:00 自动整理",
+                "每 15 分钟随统一调度自动整理",
             ],
             all_=[_mail_item(r) for r in recent],
             all_label="最近未读邮件",

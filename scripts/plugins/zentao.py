@@ -1,4 +1,8 @@
-"""插件：禅道 Bug 晨报
+"""插件：禅道 Bug 速览（消息中心卡片）
+
+卡片名不再叫「晨报」：快照由 15 分钟统一调度刷新，呈现的是每次刷新的即时待办，
+而非每天一次的早报。reports/YYYY-MM-DD.md 报告文件与 zentao_report.py 仍沿用旧名，
+只是卡片展示名变更。
 
 只读本地产物：state/last_snapshot.json（当前激活 Bug + first_seen）
 与 reports/YYYY-MM-DD.md（概览里的新增/已消除条数）。
@@ -12,7 +16,7 @@ from _sdk import Context, detail, dist, item, metric
 
 META = {
     "id": "zentao",
-    "name": "禅道 Bug 晨报",
+    "name": "禅道 Bug 速览",
     "badge": "禅",
     "order": 10,
     "enabled": True,

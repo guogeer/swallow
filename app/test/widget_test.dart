@@ -11,7 +11,7 @@ void main() {
   "schema": 1,
   "generated_at": "2026-12-28",
   "plugins": [
-    {"id": "zentao", "name": "禅道 Bug 晨报", "badge": "禅", "order": 10,
+    {"id": "zentao", "name": "禅道 Bug 速览", "badge": "禅", "order": 10,
      "enabled": true, "file": "zentao.py", "watch": ["state/last_snapshot.json"]},
     {"id": "mail", "name": "工作邮箱", "badge": "邮", "order": 20,
      "enabled": false, "file": "mail.py", "watch": []}
@@ -20,10 +20,11 @@ void main() {
   "sources": [
     {
       "id": "zentao",
-      "name": "禅道 Bug 晨报",
+      "name": "禅道 Bug 速览",
       "badge": "禅",
       "updated_at": "2026-12-28T10:08:10",
       "link": "http://example/zentao",
+      "subtitle": "jinqi.guo@ubtrobot.com",
       "metrics": [
         {"label": "当前待办", "value": 5, "tone": "normal"},
         {"label": "需优先处理", "value": 2, "tone": "danger"}
@@ -52,7 +53,11 @@ void main() {
     expect(data.sources.length, 1);
     final s = data.sources.first;
     expect(s.id, 'zentao');
+    expect(s.name, '禅道 Bug 速览');
     expect(s.shortTime, '2026-12-28 10:08');
+    expect(s.subtitle, 'jinqi.guo@ubtrobot.com');
+    expect(s.shortClock, '10:08');
+    expect(s.subtitleLine, 'jinqi.guo@ubtrobot.com · 10:08');
     expect(s.metrics.length, 2);
     expect(s.metrics.first.value, '5');
     expect(s.metrics.last.isDanger, true);
@@ -79,6 +84,17 @@ void main() {
     expect(YuyanConfig.collapsedHeight(0), 222);
     // 最大收起高度必须落在恒定透明画布内，否则会被裁切
     expect(YuyanConfig.collapsedHeight(99), lessThan(YuyanConfig.canvasHeight));
+  });
+
+  test('无 subtitle 的卡片副标题回退为「时间 · 雨燕」', () {
+    final s = Source(
+      id: 'plain',
+      name: '普通数据源',
+      updatedAt: '2026-12-28T10:08:10',
+      detail: Detail.empty(),
+    );
+    expect(s.subtitle, isEmpty);
+    expect(s.subtitleLine, '2026-12-28 10:08 · 雨燕');
   });
 
   test('坏 JSON 降级为空消息中心', () {

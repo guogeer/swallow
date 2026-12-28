@@ -109,7 +109,7 @@ class SourceCard extends StatelessWidget {
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis),
                   Text(
-                    '${source.shortTime} · 雨燕',
+                    source.subtitleLine,
                     style: const TextStyle(
                         color: YuyanColors.tx3, fontSize: 10),
                     maxLines: 1,

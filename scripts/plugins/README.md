@@ -28,6 +28,8 @@ Flutter 桌面壳按 `widget_data.json` 里的 `sources` 数组渲染卡片，**
 
 ```
 id, name, badge, updated_at, link,
+subtitle: 可选，卡片副标题标识（如具体邮箱地址）；有值时显示「subtitle · HH:mm」，
+         为空则显示「更新时间 · 雨燕」
 metrics: [{label, value, tone}]        小卡只展示前两个大数字，tone=danger 标红
 hint: 一行摘要
 detail: {
@@ -41,7 +43,8 @@ detail: {
 item: {id, title, tag, meta, url}      url 非空时可点击跳转
 ```
 
-宿主会自动补齐缺失的 `id`/`name`/`badge`/`metrics`/`hint`/`detail`，插件可以只写自己关心的字段。
+宿主会自动补齐缺失的 `id`/`name`/`badge`/`subtitle`/`metrics`/`hint`/`detail`，
+插件可以只写自己关心的字段。
 
 ## 刷新链路
 
