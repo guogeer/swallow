@@ -1,6 +1,6 @@
 # AGENTS.md（swallow / 雨燕）
 
-本仓库是「雨燕」个人助手项目的**源码与规范真源**：`scripts/` 放 Python 脚本与启动入口，`app/` 放 Flutter 桌面小卡工程，`doc/` 放规范文档。本机 `~/.workbuddy/` 是运行时目录、路径不变，改动先在仓库落地，再用 `scripts/sync_runtime.sh --apply` 单向同步（默认 dry-run；不带 `--delete`，不触碰运行时产物）。
+本仓库是「雨燕」个人助手项目的**源码与规范真源**：`scripts/` 放 Python 脚本、启动入口与 `scripts/plugins/` 数据源插件，`app/` 放 Flutter 桌面小卡工程，`doc/` 放规范文档。本机 `~/.workbuddy/` 是运行时目录、路径不变，改动先在仓库落地，再用 `scripts/sync_runtime.sh --apply` 单向同步（默认 dry-run；不带 `--delete`，不触碰运行时产物）。
 
 ## 通用规范
 

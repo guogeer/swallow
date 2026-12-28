@@ -4,7 +4,7 @@
 
 ## 这个仓库放什么
 
-- **源码**：`scripts/`（Python 脚本与启动入口）、`app/`（Flutter/Dart 桌面小卡工程）。
+- **源码**：`scripts/`（Python 脚本、启动入口与 `scripts/plugins/` 数据源插件）、`app/`（Flutter/Dart 桌面小卡工程）。
 - **规范文档**：`doc/` 下的设计规则、业务口径、运维约定与有回溯价值的历史结论。
 - **不放**账号、密码 / 授权码、凭据文件、`.env`、日志、本地状态快照与构建产物。
 - **只有账号 / 密码 / 密钥这类敏感数据才存云文档**，其余一律进本仓库；这是所有项目共用的通用口径，真源为 `../awesome-project-template/docs/conventions/sensitive-data-placement.md`，本仓库只写项目特有约定。
@@ -19,6 +19,7 @@
 | `scripts/widget_data.py` | `~/.workbuddy/yuyan/widget_data.py` | 小卡统一数据契约层，按自身所在目录读 `state/`、`reports/` |
 | `scripts/zentao_report.py` | `~/.workbuddy/yuyan/zentao_report.py` | 禅道 Bug 晨报，凭证走环境变量、不落盘 |
 | `scripts/start_widget.sh` | `~/.workbuddy/yuyan/start_widget.sh` | 桌面小卡 Linux 入口 |
+| `scripts/plugins/` | `~/.workbuddy/yuyan/plugins/` | 消息中心数据源插件，宿主自动发现；接入约定见插件规范 |
 | `app/` | `~/.workbuddy/yuyan/app/` | Flutter 工程，构建产物 `build/` 只在本机 |
 
 改代码在仓库改，然后 `./scripts/sync_runtime.sh --apply` 单向同步回本机；默认不带参数是 dry-run 预览。同步脚本刻意不用 `--delete`，本机 `state/`、`reports/`、`build/`、`.venv/`、`credentials.json` 等运行时产物一律不触碰。
@@ -40,6 +41,7 @@
 | 文档 | 内容 |
 | --- | --- |
 | [MAIL-邮箱自动整理规范-v1.0.md](doc/MAIL-邮箱自动整理规范-v1.0.md) | 自动标记已读的口径、接入参数、操作方式、脚本与每日自动化约定 |
+| [PLUGIN-消息中心数据源插件规范-v1.0.md](doc/PLUGIN-消息中心数据源插件规范-v1.0.md) | 新数据源如何以插件接入、卡片布局约束与刷新链路 |
 | [MAIL-20261228-首次整理结果.md](doc/MAIL-20261228-首次整理结果.md) | 2026-12-28 首次整理的一次性结果（历史归档，不再维护） |
 
 ## 通用规范

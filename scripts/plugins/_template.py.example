@@ -1,0 +1,38 @@
+"""插件：示例数据源（复制为 xxx.py 后按需修改）
+
+接入步骤见 plugins/README.md；本文件以 .example 结尾，宿主不会加载。
+"""
+
+from _sdk import Context, detail, metric
+
+META = {
+    "id": "example",
+    "name": "示例数据源",
+    "badge": "示",
+    "order": 100,
+    "enabled": True,
+    # 输入文件（相对 YUYAN_HOME）；支持 * 通配。文件内容变化后小卡会自动重建。
+    "watch": ["state/example_snapshot.json"],
+}
+
+
+def build(ctx: Context) -> dict | None:
+    snap = ctx.read_json("state/example_snapshot.json")
+    if not snap:
+        return None  # 无数据时不渲染该卡
+    return {
+        "id": META["id"],
+        "name": META["name"],
+        "badge": META["badge"],
+        "updated_at": snap.get("generated_at", ""),
+        "link": "",                       # 可选：卡片外链
+        "metrics": [                      # 小卡只展示前两个
+            metric("待处理", snap.get("pending", 0)),
+            metric("异常", snap.get("errors", 0), "danger"),
+        ],
+        "hint": "一行摘要，说明变化或口径",
+        "detail": detail(
+            summary=["概要 1", "概要 2"],
+            note="展开态底部的口径说明",
+        ),
+    }

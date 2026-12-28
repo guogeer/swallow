@@ -15,8 +15,8 @@ import 'src/window.dart';
 /// 定位：消息中心。每个数据源一张汇总卡，点击展开卡内明细。
 /// 形态：右上角无边框置顶常驻小卡，收起 288 宽、展开 640×620，可拖动、位置自动恢复。
 /// 口径：只读 state/widget_data.json 与本地快照，不联网抓禅道、不改禅道；
-///       180 秒检查数据文件与快照 mtime，变化则调用 widget_data.py 重建并重载。
-/// 扩展：widget_data.py 的 SOURCES 加一个 builder，这里自动多一张卡。
+///       180 秒检查 widget_data.json 里插件登记的 watch 路径，变化则重建并重载。
+/// 扩展：plugins/ 下加一个插件 .py，UI 自动多一张卡；收起态最多 3 张，展开态滚动展示全部。
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -83,7 +83,8 @@ class _YuyanAppState extends State<YuyanApp> {
     }
 
     await wait(300);
-    log('收起: 画布=${await boundsText()} ${shapeText()} 数据源=${_data.sources.length}');
+    log('收起: 画布=${await boundsText()} ${shapeText()} 数据源=${_data.sources.length} '
+        '插件=${_data.plugins.map((p) => p.id).join(',')} watch=${_data.watchFiles.length} 项');
     for (final s in _data.sources) {
       log('  ${s.name}: ${s.metrics.map((m) => '${m.label} ${m.value}').join(' / ')}；${s.hint}');
     }
@@ -166,13 +167,15 @@ class _YuyanAppState extends State<YuyanApp> {
   }
 
   Widget _cardShell() {
-    final header = SizedBox(
-      height: 30,
-      child: MessageCenterHeader(
-        sourceCount: _data.sources.length,
-        generatedAt: _data.generatedAt,
-      ),
+    final header = MessageCenterHeader(
+      sourceCount: _data.sources.length,
+      generatedAt: _data.generatedAt,
     );
+
+    // 收起态只渲染前 N 张卡，避免数据源增多撑破恒定画布；展开态展示全部并滚动。
+    final visible = _expanded
+        ? _data.sources
+        : _data.sources.take(YuyanConfig.collapsedVisibleSources).toList();
 
     final Widget content;
     if (_data.sources.isEmpty) {
@@ -185,7 +188,7 @@ class _YuyanAppState extends State<YuyanApp> {
         child: SingleChildScrollView(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: _data.sources
+            children: visible
                 .map((s) => SourceCard(
                       source: s,
                       expanded: true,
@@ -198,14 +201,11 @@ class _YuyanAppState extends State<YuyanApp> {
     } else {
       content = Column(
         mainAxisSize: MainAxisSize.min,
-        children: _data.sources
-            .map((s) => SizedBox(
-                  height: 118,
-                  child: SourceCard(
-                    source: s,
-                    expanded: false,
-                    fixedHeight: false,
-                  ),
+        children: visible
+            .map((s) => SourceCard(
+                  source: s,
+                  expanded: false,
+                  fixedHeight: true,
                 ))
             .toList(),
       );
@@ -246,10 +246,16 @@ class _YuyanAppState extends State<YuyanApp> {
   }
 
   Widget _collapsedFooter() {
-    return const Align(
+    final hidden = _data.sources.length - YuyanConfig.collapsedVisibleSources;
+    final label = hidden > 0
+        ? '还有 $hidden 个数据源 · 点击查看全部 →'
+        : '点击查看明细 →';
+    return Align(
       alignment: Alignment.centerRight,
-      child: Text('点击查看明细 →',
-          style: TextStyle(color: YuyanColors.info, fontSize: 11)),
+      child: Text(label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(color: YuyanColors.info, fontSize: 11)),
     );
   }
 
@@ -264,8 +270,8 @@ class _YuyanAppState extends State<YuyanApp> {
             _smallButton('收起明细', () => _setExpanded(false)),
           ],
         ),
-        const Text('拖动标题栏可移动',
-            style: TextStyle(color: YuyanColors.tx3, fontSize: 11)),
+        Text('${_data.enabledPluginCount} 个插件 · 拖动标题栏可移动',
+            style: const TextStyle(color: YuyanColors.tx3, fontSize: 11)),
       ],
     );
   }

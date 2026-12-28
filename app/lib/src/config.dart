@@ -30,13 +30,30 @@ class YuyanConfig {
   static const int refreshSeconds = 180;
   static const double dragThreshold = 4;
 
-  /// 收起态窗口高度，与 cards.dart 的布局严格对齐：
-  /// 10*2 外层 + 12*2 卡片内边距 + 30 头部 + 每数据源 118 + 24 底部栏
-  static double collapsedHeight(int sourceCount) =>
-      98 + 118.0 * (sourceCount < 1 ? 1 : sourceCount);
+/// 收起态每个数据源的固定占位高度（含卡内边距 16 + 卡间距 8）。
+/// SourceCard 收起态严格按此高度裁切，绝不会因为内容溢出压到下一张卡。
+static const double sourceCardSlot = 124;
 
-  static String _join(String base, List<String> parts) =>
-      [base, ...parts].join(Platform.pathSeparator);
+/// 收起态常驻小卡最多显示几张卡；超出的在底部提示「点击查看全部」，
+/// 展开态（640×620 可滚动）展示全部数据源明细。数据源再增加也不会撑破画布。
+static const int collapsedVisibleSources = 3;
+
+/// 窗口固定框架高度：外层 padding 20 + 卡片内边距 24 + 头部 30 + 底部栏 24
+static const double shellChrome = 98;
+
+/// 收起态卡片高度，与 cards.dart 的布局严格对齐。
+/// 钳制可见卡数后最大 470，远小于 640×620 的透明画布，永不 resize。
+static double collapsedHeight(int sourceCount) {
+  final n = sourceCount < 1
+      ? 1
+      : (sourceCount > collapsedVisibleSources
+          ? collapsedVisibleSources
+          : sourceCount);
+  return shellChrome + sourceCardSlot * n;
+}
+
+static String _join(String base, List<String> parts) =>
+    [base, ...parts].join(Platform.pathSeparator);
 
   static String get home {
     final env = Platform.environment['YUYAN_HOME'];

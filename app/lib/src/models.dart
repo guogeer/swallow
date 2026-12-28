@@ -1,14 +1,26 @@
 import 'dart:convert';
 
-/// widget_data.py 产出的 JSON 契约（schema 1）的 Dart 映射。
-/// 新增数据源只需 widget_data.py 的 SOURCES 里加 builder，UI 自动多一张卡。
-
+/// widget_data.json 的 Dart 映射（schema 1）。
+/// 数据源由 widget_data.py 的插件宿主产出：plugins/ 下加一个插件，sources 自动多一项，
+/// UI 与窗口层都无需改动。watch 数组供 store 轮询 mtime。
 class YuyanData {
-  YuyanData({this.schema = 1, this.generatedAt = '', this.sources = const []});
+  YuyanData({
+    this.schema = 1,
+    this.generatedAt = '',
+    this.sources = const [],
+    this.plugins = const [],
+    this.watchFiles = const [],
+  });
 
   final int schema;
   final String generatedAt;
   final List<Source> sources;
+  final List<PluginMeta> plugins;
+  /// 插件宿主展开后的监控路径（相对 YUYAN_HOME，目录以 / 结尾）
+  final List<String> watchFiles;
+
+  int get enabledPluginCount =>
+      plugins.where((p) => p.enabled).length;
 
   factory YuyanData.parse(String text) {
     Map? raw;
@@ -26,10 +38,42 @@ class YuyanData {
       sources: list is List
           ? list.whereType<Map>().map((e) => Source.parse(e)).toList()
           : const [],
+      plugins: raw['plugins'] is List
+          ? (raw['plugins'] as List)
+              .whereType<Map>()
+              .map((e) => PluginMeta.parse(e))
+              .toList()
+          : const [],
+      watchFiles: _strings(raw['watch']),
     );
   }
 
   static YuyanData empty() => YuyanData();
+}
+
+/// 插件宿主登记的插件元信息（展示与自检用，不参与卡片渲染）。
+class PluginMeta {
+  PluginMeta({
+    this.id = '',
+    this.name = '',
+    this.badge = '',
+    this.enabled = true,
+    this.file = '',
+  });
+
+  final String id;
+  final String name;
+  final String badge;
+  final bool enabled;
+  final String file;
+
+  factory PluginMeta.parse(Map raw) => PluginMeta(
+        id: _str(raw['id']),
+        name: _str(raw['name']),
+        badge: _str(raw['badge']),
+        enabled: raw['enabled'] != false,
+        file: _str(raw['file']),
+      );
 }
 
 class Source {

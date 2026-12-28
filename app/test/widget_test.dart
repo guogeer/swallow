@@ -3,13 +3,20 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:yuyan/src/config.dart';
 import 'package:yuyan/src/models.dart';
 
-/// 数据契约回归：widget_data.py 产出的 schema 1 JSON 必须能完整解析，
-/// 且新增数据源时收起态高度按 118px/源 增长。
+/// 数据契约回归：插件宿主 widget_data.py 产出的 schema 1 JSON 必须能完整解析，
+/// 且收起态高度按 sourceCardSlot 增长、超过可见上限后钳制。
 void main() {
   const sample = '''
 {
   "schema": 1,
   "generated_at": "2026-12-28",
+  "plugins": [
+    {"id": "zentao", "name": "禅道 Bug 晨报", "badge": "禅", "order": 10,
+     "enabled": true, "file": "zentao.py", "watch": ["state/last_snapshot.json"]},
+    {"id": "mail", "name": "工作邮箱", "badge": "邮", "order": 20,
+     "enabled": false, "file": "mail.py", "watch": []}
+  ],
+  "watch": ["plugins/", "reports/", "state/last_snapshot.json"],
   "sources": [
     {
       "id": "zentao",
@@ -53,10 +60,25 @@ void main() {
     expect(s.detail.dists.first.pct, 100);
   });
 
-  test('收起态高度随数据源数量增长', () {
-    expect(YuyanConfig.collapsedHeight(1), 216);
-    expect(YuyanConfig.collapsedHeight(2), 334);
-    expect(YuyanConfig.collapsedHeight(0), 216);
+  test('解析插件清单与 watch 监控路径', () {
+    final data = YuyanData.parse(sample);
+    expect(data.plugins.length, 2);
+    expect(data.plugins.first.id, 'zentao');
+    expect(data.plugins.last.enabled, false);
+    expect(data.enabledPluginCount, 1);
+    expect(data.watchFiles, contains('plugins/'));
+    expect(data.watchFiles.length, 3);
+    expect(YuyanData.empty().watchFiles, isEmpty);
+  });
+
+  test('收起态高度随数据源数量增长并在可见上限钳制', () {
+    expect(YuyanConfig.collapsedHeight(1), 222);
+    expect(YuyanConfig.collapsedHeight(2), 346);
+    expect(YuyanConfig.collapsedHeight(3), 470);
+    expect(YuyanConfig.collapsedHeight(10), 470);
+    expect(YuyanConfig.collapsedHeight(0), 222);
+    // 最大收起高度必须落在恒定透明画布内，否则会被裁切
+    expect(YuyanConfig.collapsedHeight(99), lessThan(YuyanConfig.canvasHeight));
   });
 
   test('坏 JSON 降级为空消息中心', () {

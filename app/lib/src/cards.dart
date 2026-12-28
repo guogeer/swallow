@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'config.dart';
 import 'models.dart';
 import 'theme.dart';
 
-/// 消息中心卡片组：顶部标题 + 每个数据源一张汇总卡（展开后卡内呈现明细）。
+/// 消息中心卡片组：顶部标题 + 每个数据源一张独立卡片（展开后卡内呈现明细）。
+///
+/// 布局约束：收起态每张卡严格占 YuyanConfig.sourceCardSlot（124px，含卡内边距
+/// 与卡间距），内部内容按固定尺寸排布并 clip，保证任意多数据源都不会互相压叠；
+/// 收起态只渲染前 collapsedVisibleSources 张，展开态在 640×620 画布内滚动展示全部。
 
 Future<void> openExternal(String url) async {
   final uri = Uri.tryParse(url);
@@ -29,7 +34,7 @@ class MessageCenterHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      height: 34,
+      height: 30,
       child: Row(
         children: [
           const Icon(Icons.notifications_none_rounded,
@@ -54,8 +59,8 @@ class MessageCenterHeader extends StatelessWidget {
   }
 }
 
-/// 单个数据源的汇总卡：徽章 + 名称 + 两个大数字 + 一行提示。
-/// 收起态固定 118px，与窗口高度公式一致；展开态同一张卡下面接明细。
+/// 单个数据源卡片。fixedHeight=true 用于收起态（严格 slot 高度），
+/// false 用于展开态（自然高度 + 明细）。
 class SourceCard extends StatelessWidget {
   const SourceCard({
     super.key,
@@ -70,15 +75,17 @@ class SourceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final card = Column(
+    final count = source.metrics.length > 2 ? 2 : source.metrics.length;
+    final content = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
+        // 标题行 27px
         Row(
           children: [
             Container(
-              width: 32,
-              height: 32,
+              width: 26,
+              height: 26,
               decoration: const BoxDecoration(
                 color: YuyanColors.infoBg,
                 shape: BoxShape.circle,
@@ -86,58 +93,65 @@ class SourceCard extends StatelessWidget {
               alignment: Alignment.center,
               child: Text(source.badge,
                   style: const TextStyle(
-                      color: YuyanColors.info, fontSize: 13)),
+                      color: YuyanColors.info, fontSize: 12)),
             ),
-            const SizedBox(width: 10),
+            const SizedBox(width: 8),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(source.name,
                       style: const TextStyle(
                           color: YuyanColors.tx,
-                          fontSize: 13,
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w500),
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis),
                   Text(
                     '${source.shortTime} · 雨燕',
                     style: const TextStyle(
-                        color: YuyanColors.tx3, fontSize: 11),
+                        color: YuyanColors.tx3, fontSize: 10),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                 ],
               ),
             ),
           ],
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 4),
+        // 两个大数字 48px
         SizedBox(
-          height: 56,
+          height: 48,
           child: Row(
-            children: List.generate(source.metrics.take(2).length, (i) {
+            children: List.generate(count, (i) {
               final m = source.metrics[i];
               return Expanded(
                 child: Container(
-                  margin: EdgeInsets.only(
-                      right: i == source.metrics.take(2).length - 1 ? 0 : 8),
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 8),
+                  margin: EdgeInsets.only(right: i == count - 1 ? 0 : 6),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
                   decoration: BoxDecoration(
-                    color: YuyanColors.bg2,
-                    borderRadius: BorderRadius.circular(8),
+                    color: YuyanColors.bg3,
+                    borderRadius: BorderRadius.circular(7),
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(m.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
-                              color: YuyanColors.tx2, fontSize: 11)),
+                              color: YuyanColors.tx2, fontSize: 10.5)),
                       Text(m.value,
+                          maxLines: 1,
                           style: TextStyle(
                             color: m.isDanger
                                 ? YuyanColors.danger
                                 : YuyanColors.tx,
-                            fontSize: 22,
+                            fontSize: 20,
                             fontWeight: FontWeight.w500,
                             height: 1.1,
                           )),
@@ -148,9 +162,11 @@ class SourceCard extends StatelessWidget {
             }),
           ),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
+        // 一行摘要 13px
         Text(source.hint,
             style: const TextStyle(color: YuyanColors.tx3, fontSize: 11),
+            maxLines: 1,
             overflow: TextOverflow.ellipsis),
         if (expanded) ...[
           const SizedBox(height: 12),
@@ -160,12 +176,29 @@ class SourceCard extends StatelessWidget {
       ],
     );
 
-    return fixedHeight
-        ? SizedBox(height: 118, child: card)
-        : Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: card,
-          );
+    final box = Container(
+      padding: EdgeInsets.all(expanded ? 12 : 8),
+      decoration: BoxDecoration(
+        color: YuyanColors.bg2,
+        borderRadius: BorderRadius.circular(10),
+      ),
+      clipBehavior: Clip.hardEdge,
+      child: content,
+    );
+
+    if (fixedHeight) {
+      return SizedBox(
+        height: YuyanConfig.sourceCardSlot,
+        child: Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: box,
+        ),
+      );
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: box,
+    );
   }
 }
 

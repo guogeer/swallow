@@ -45,4 +45,8 @@ for f in widget_data.py zentao_report.py start_widget.sh; do
 done
 rsync "${RSYNC_OPTS[@]}" "$REPO_DIR/scripts/mail_triage.py" "$MAIL_TRIAGE_HOME/mail_triage.py"
 
+# 数据源插件：宿主 widget_data.py 按自身所在目录找 plugins/，故同步到 yuyan/plugins/
+rsync "${RSYNC_OPTS[@]}" --exclude '__pycache__/' \
+  "$REPO_DIR/scripts/plugins/" "$YUYAN_HOME/plugins/"
+
 echo "[雨燕同步] 完成（运行时产物未触碰）"

@@ -1,0 +1,80 @@
+"""插件：工作邮箱
+
+读 mail_triage.py --apply 产出的本地快照 state/mail_snapshot.json
+（仅统计与最近未读头部，不含密码/正文），完全离线。
+快照不存在时返回 None，桌面壳不渲染该卡。
+"""
+
+from _sdk import Context, detail, dist, item, metric
+
+META = {
+    "id": "mail",
+    "name": "工作邮箱",
+    "badge": "邮",
+    "order": 20,
+    "enabled": True,
+    "watch": [
+        "state/mail_snapshot.json",
+    ],
+}
+
+MAIL_WEB = "https://qiye.aliyun.com/"
+
+
+def _mail_item(r: dict) -> dict:
+    frm = r.get("from", "")
+    return item(
+        r.get("id", ""),
+        (r.get("subject") or "(无主题)").strip(),
+        frm.split("@")[0][:10] or "未读",
+        f"{(r.get('date') or '')[:22]} · {frm}",
+        "",  # 邮件无稳定外链，桌面壳忽略空 url
+    )
+
+
+def _mail_dists(top: list) -> list[dict]:
+    """剩余未读发件人 Top3 的分布条。"""
+    palette = ["#378add", "#e24b4a", "#1d9e75"]
+    mx = max((int(c) for _, c in top[:3]), default=1) or 1
+    return [
+        dist(str(a).split("@")[0][:12], f"{c} 封未读",
+             round(100 * int(c) / mx), palette[i])
+        for i, (a, c) in enumerate(top[:3])
+    ]
+
+
+def build(ctx: Context) -> dict | None:
+    s = ctx.read_json("state/mail_snapshot.json")
+    if not s:
+        return None
+    after = int(s.get("unseen_after", 0))
+    marked = int(s.get("marked_read", 0))
+    before = int(s.get("unseen_before", 0))
+    recent = s.get("recent", [])[:25]
+    return {
+        "id": META["id"],
+        "name": META["name"],
+        "badge": META["badge"],
+        "updated_at": s.get("generated_at", ""),
+        "link": MAIL_WEB,
+        "metrics": [
+            metric("待留意未读", after),
+            metric("本次已标记", marked),
+        ],
+        # 小卡摘要只有一行（超出会省略号），完整口径放在展开态 summary / note
+        "hint": f"标记 {marked} 封 · 余 {after} 封待留意",
+        "detail": detail(
+            summary=[
+                f"待留意未读 {after} 封",
+                f"本次标记已读 {marked} 封",
+                "规则：禅道/监控/Git/IT 自动通知 + 版本提测",
+                "每日 09:00 自动整理",
+            ],
+            all_=[_mail_item(r) for r in recent],
+            all_label="最近未读邮件",
+            dists=_mail_dists(s.get("top_senders", [])),
+            note="口径：只把系统自动通知与版本提测标记已读，保留同事往来、HR/合规/工资条、"
+                 "评审纪要等未读；仅改 \\Seen 标记，不删除、不移动邮件。数据来自 "
+                 "mail_triage.py 的本地快照，卡片不联网、不读取邮箱凭据。",
+        ),
+    }
