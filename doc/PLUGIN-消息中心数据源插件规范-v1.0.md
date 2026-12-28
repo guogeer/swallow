@@ -59,9 +59,17 @@ Flutter 每 180 秒比较这些路径的 mtime，变化即调用 `widget_data.py
 | --- | --- | --- | --- |
 | `zentao` | 禅道 Bug 晨报 | `state/last_snapshot.json` + `reports/*.md` | 当前待办 / 需优先处理，明细含优先处理、完整清单与分布 |
 | `mail` | 工作邮箱 | `state/mail_snapshot.json` | 待留意未读 / 本次已标记，明细含最近未读邮件与发件人分布 |
+| `plane` | Plane 工单 | `state/plane_snapshot.json` | 我的待办 / 紧急高优，明细含优先处理、我的待办工单与状态/优先级分布 |
 
 邮箱快照由 `mail_triage.py --apply` 原子产出，只含统计与最近 25 封未读头部信息，
 不含密码与正文；整理规则与自动化约定见 `MAIL-邮箱自动整理规范-v1.0.md`。
+
+Plane 快照由 `plane_snapshot.py --apply` 原子产出，只含统计与我的待办工单头部
+（序号、标题、状态、优先级、标签、更新日期、网页链接），不含 API key 与描述正文。
+口径为「指派给当前用户且状态组不在 已完成/已取消」，紧急/高优指 `urgent` / `high`；
+按优先级与最近更新排序，最多 40 条。采集走 `/api/v1/` REST（实例常量可用环境变量覆盖），
+key 从 `~/.workbuddy/yuyan/secrets/plane-apikey` 读取（600 权限，不入库）；
+每 3 小时自动化跑一次 `--apply` 再重建 `widget_data.py`，采集失败保留上一次快照。
 
 ## 六、变更约定
 

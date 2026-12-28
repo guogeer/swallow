@@ -18,6 +18,7 @@
 | `scripts/mail_triage.py` | `~/.workbuddy/mail-triage/mail_triage.py` | 邮箱自动整理（每日 09:00） |
 | `scripts/widget_data.py` | `~/.workbuddy/yuyan/widget_data.py` | 小卡统一数据契约层，按自身所在目录读 `state/`、`reports/` |
 | `scripts/zentao_report.py` | `~/.workbuddy/yuyan/zentao_report.py` | 禅道 Bug 晨报，凭证走环境变量、不落盘 |
+| `scripts/plane_snapshot.py` | `~/.workbuddy/yuyan/plane_snapshot.py` | Plane 工单快照采集（每 3 小时），key 走本机 `secrets/plane-apikey` |
 | `scripts/start_widget.sh` | `~/.workbuddy/yuyan/start_widget.sh` | 桌面小卡 Linux 入口 |
 | `scripts/plugins/` | `~/.workbuddy/yuyan/plugins/` | 消息中心数据源插件，宿主自动发现；接入约定见插件规范 |
 | `app/` | `~/.workbuddy/yuyan/app/` | Flutter 工程，构建产物 `build/` 只在本机 |
@@ -34,7 +35,7 @@
 
 ## 密钥在哪
 
-**所有密钥统一放在腾讯文档「重要文件」目录**（[目录链接](https://docs.qq.com/desktop/mydoc/folder/fpEFlNWHnOsB)）：明文凭据登记在「账号密钥」台账，`.key` / `.pem` 文件在「密钥文件」子目录。该目录含明文凭据，勿分享链接、勿设为公开；本仓库禁止入库任何密钥。
+**所有密钥统一放在腾讯文档「重要文件」目录**（[目录链接](https://docs.qq.com/desktop/mydoc/folder/fpEFlNWHnOsB)）：明文凭据登记在「账号密钥」台账，`.key` / `.pem` 文件在「密钥文件」子目录。该目录含明文凭据，勿分享链接、勿设为公开；本仓库禁止入库任何密钥。运行时凭据另外只以 600 权限落本机（如 Plane 采集 key 在 `~/.workbuddy/yuyan/secrets/plane-apikey`），仓库与自动化 prompt 只写位置指引、不写值。
 
 ## 文档索引
 

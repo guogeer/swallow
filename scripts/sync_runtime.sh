@@ -40,7 +40,7 @@ EXCLUDES=(
 
 rsync "${RSYNC_OPTS[@]}" "${EXCLUDES[@]}" "$REPO_DIR/app/" "$YUYAN_HOME/app/"
 
-for f in widget_data.py zentao_report.py start_widget.sh; do
+for f in widget_data.py zentao_report.py plane_snapshot.py start_widget.sh; do
   rsync "${RSYNC_OPTS[@]}" "$REPO_DIR/scripts/$f" "$YUYAN_HOME/$f"
 done
 rsync "${RSYNC_OPTS[@]}" "$REPO_DIR/scripts/mail_triage.py" "$MAIL_TRIAGE_HOME/mail_triage.py"
