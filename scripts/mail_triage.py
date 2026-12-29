@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """工作邮箱自动整理：把「没啥意义的通知邮件」标记已读，并汇总剩余未读。
 
-口径（2026-12-28 首版与用户确认，同日二轮放宽、三轮补充；2026-12-29 四轮整批发件人）：
-  标记已读 = AUTO_SENDERS 自动通知发件人 + AUTO_SUBJECT_KEYWORDS 主题特征 + 主题含「提测」
+口径（2026-12-28 首版与用户确认，同日二轮放宽、三轮补充；2026-12-29 四轮整批发件人、五轮例外）：
+  标记已读 = 未命中 KEEP_UNSEEN 例外 且（AUTO_SENDERS 自动通知发件人
+             + AUTO_SUBJECT_KEYWORDS 主题特征 + 主题含「提测」）
   首版 4 个：禅道 BUG / 阿里云监控 / Git 平台 / IT 归档审批
   二轮新增（用户明确勾选 4 类，含此前保留的 HR/合规/工资条，本轮起一并标记）：
     - 系统机器人与外部订阅：飞书绩效、腾讯 OneID/云、Substack 简报
@@ -23,7 +24,15 @@
     - flora.wu@ubtrobot.com      C1 测试同步、天工行者项目代码资料交接
     - kaimin.chen@ubtrobot.com   助教项目提测/生产环境/短信模板
     - xiaojian.chen@ubtrobot.com 哈萨克项目 ucloud 降本统计往来
-  保留未读 = 非白名单发件人且未命中主题特征/「提测」的其余同事人工往来
+  五轮（2026-12-29，用户点名「发送工资的邮件，项目账号密码的邮件不要自动变成可读」）：
+    - cb@ubtrobot.com 整体退出 AUTO_SENDERS，该地址的工资条、绩效评价、公积金、
+      福利险等通知一律不再自动已读（首版曾保留，二轮放宽，本轮撤回）。
+    - 新增 KEEP_UNSEEN 例外：四轮 5 个指定发件人来信若主题含
+      工资/薪资/薪酬/账号/帐号/密码/用户名/用户信息/bucket，一律保留未读，
+      优先于所有自动已读规则。只限定这几个发件人，避免把 buglist@ 的 144 封
+      「标题含账号/密码字样」的禅道 BUG/TASK 通知也放进未读。
+    - 历史已被标记已读的这批邮件按用户确认不恢复，规则只管今后。
+  保留未读 = 命中 KEEP_UNSEEN 例外，或非白名单发件人且未命中主题特征/「提测」的人工往来
 
 原口径明细：
   标记已读 = 以下自动通知发件人 + 主题含「提测」
@@ -31,7 +40,8 @@
     monitor@monitor.aliyun.com   阿里云监控报警
     git.institute@ubtrobot.com    Git 平台通知
     it@ubtrobot.com              IT 归档/审批提醒
-  首版曾保留 HR/合规/工资条未读，二轮起按用户确认放宽为标记已读
+  首版曾保留 HR/合规/工资条未读，二轮起按用户确认放宽为标记已读；
+  五轮起 cb@（工资条）整体撤回，不再自动已读
 
 用法：
   python3 mail_triage.py --dry-run   # 只统计，不改状态、不写快照
@@ -70,12 +80,12 @@ AUTO_SENDERS = {
     'oneid_service@tencent.com': '腾讯企业邀请通知',
     'cloud_noreply@tencent.com': '腾讯云系统通知',
     'bagelnet@substack.com': '外部订阅简报',
-    # 二轮：内部群发职能地址（cb@ 含工资条，用户明确放宽）
+    # 二轮：内部群发职能地址（cb@ 五轮起整体退出，见下方注释）
     'hr@ubtrobot.com': 'HR 全员通知',
     'op.mgmt@ubtrobot.com': '流程发布通知',
     'compliance@ubtrobot.com': '合规全员通知',
     'ubtech.finance@ubtrobot.com': '财务流程提醒',
-    'cb@ubtrobot.com': '薪酬福利与工资条',
+    # cb@ubtrobot.com（薪酬福利与工资条）五轮起整体退出白名单，见 KEEP_UNSEEN 说明
     'ca@ubtrobot.com': '行政放假通知',
     'znyj@ubtrobot.com': '内购福利活动',
     'ad@ubtrobot.com': '行政盘点通知',
@@ -106,6 +116,23 @@ AUTO_SUBJECT_KEYWORDS = (
     ('评审纪要', '评审纪要'),
 )
 
+# 五轮：例外保留未读，优先级高于所有自动已读规则。
+# 只限定四轮那几个指定发件人——buglist@ 的禅道 BUG/TASK 通知里有 144 封标题
+# 含「账号/密码」字样（只是缺陷描述，不是凭据清单），不能因宽泛关键词被放进未读。
+# cb@ubtrobot.com 已整体退出 AUTO_SENDERS，工资条由「退出白名单」直接兜底，
+# 这里仍保留工资/薪资/薪酬词是为其它地址发工资条时做二次兜底。
+KEEP_UNSEEN_SENDERS = {
+    'miyong.shu@ubtrobot.com',
+    'wb-ying.li@ubtrobot.com',
+    'flora.wu@ubtrobot.com',
+    'kaimin.chen@ubtrobot.com',
+    'xiaojian.chen@ubtrobot.com',
+}
+KEEP_UNSEEN_KEYWORDS = (
+    '工资', '薪资', '薪酬',
+    '账号', '帐号', '密码', '用户名', '用户信息', 'bucket',
+)
+
 
 def dec(s):
     if not s:
@@ -122,6 +149,10 @@ def addr(s):
 
 
 def classify(from_addr, subject):
+    # 五轮：工资类与项目账号密码类邮件一律保留未读，短路所有自动已读规则
+    if from_addr in KEEP_UNSEEN_SENDERS and any(
+            k in subject for k in KEEP_UNSEEN_KEYWORDS):
+        return None
     # 禅道提示单独归类：buglist@ 既发 BUG #... 明细，也发「提醒：您有 Bug(N)」汇总提示
     if from_addr == 'buglist@ubtrobot.com' and '提醒：您有 Bug' in subject:
         return '禅道提示'
