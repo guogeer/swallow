@@ -36,11 +36,14 @@ EXCLUDES=(
   --exclude 'ephemeral/'
   --exclude '.flutter-plugins'
   --exclude '.flutter-plugins-dependencies'
+  # 本机构建时 PUB_HOSTED_URL 指向国内镜像，lock 里的 url 会是 pub.flutter-io.cn；
+  # 仓库真源是 pub.dev。不同步锁文件，避免覆盖本机刚构建好的依赖解析结果。
+  --exclude 'pubspec.lock'
 )
 
 rsync "${RSYNC_OPTS[@]}" "${EXCLUDES[@]}" "$REPO_DIR/app/" "$YUYAN_HOME/app/"
 
-for f in widget_data.py zentao_report.py plane_snapshot.py scheduler_15m.py start_widget.sh; do
+for f in widget_data.py zentao_report.py plane_snapshot.py scheduler_15m.py start_widget.sh notify.py item_state.py; do
   rsync "${RSYNC_OPTS[@]}" "$REPO_DIR/scripts/$f" "$YUYAN_HOME/$f"
 done
 rsync "${RSYNC_OPTS[@]}" "$REPO_DIR/scripts/mail_triage.py" "$MAIL_TRIAGE_HOME/mail_triage.py"

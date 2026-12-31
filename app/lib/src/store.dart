@@ -71,6 +71,43 @@ class YuyanStore {
     }
   }
 
+  /// 通用事项状态回写：调用本地 notify.py 原子更新 notices.json 并重建数据。
+  /// H5 层对应方法只更新内存，不伪装成已持久化。
+  Future<bool> setNoticeStatus(String id, String status) async {
+    final flag = status == 'ignored' ? '--ignore' : '--complete';
+    try {
+      final r = await Process.run(
+        YuyanPaths.pythonExe,
+        [YuyanPaths.notifyScript, flag, '--id', id],
+        workingDirectory: YuyanPaths.home,
+      );
+      return r.exitCode == 0;
+    } catch (e) {
+      _log('事项状态保存失败：$e');
+      return false;
+    }
+  }
+
+  /// 条目级忽略 / 恢复：调用本地 item_state.py 原子更新 ignored_items.json 并重建数据。
+  /// H5 层对应方法返回 false，不伪装成已持久化。
+  Future<bool> setItemIgnored(String source, String id,
+      {bool restore = false, String title = ''}) async {
+    try {
+      final r = await Process.run(
+        YuyanPaths.pythonExe,
+        [YuyanPaths.itemStateScript,
+         restore ? '--restore' : '--ignore',
+         '--source', source, '--id', id,
+         if (title.isNotEmpty) ...['--title', title]],
+        workingDirectory: YuyanPaths.home,
+      );
+      return r.exitCode == 0;
+    } catch (e) {
+      _log('条目忽略状态保存失败：$e');
+      return false;
+    }
+  }
+
   /// 收起态左上角锚点；无文件返回 null（由窗口层用默认右上角）。
   Future<Offset?> loadPosition() async {
     try {

@@ -40,9 +40,14 @@ def build(ctx: Context) -> dict | None:
     s = ctx.read_json("state/plane_snapshot.json")
     if not s:
         return None
-    issues = s.get("issues", [])
-    my_open = int(s.get("my_open", len(issues)))
-    urgent_high = int(s.get("urgent_high", 0))
+    ignored = ctx.ignored_ids(META["id"])
+    raw_issues = s.get("issues", [])
+    ignored_visible = {str(r.get("id", "")) for r in raw_issues
+                       if str(r.get("id", "")) in ignored}
+    issues = [r for r in raw_issues if str(r.get("id", "")) not in ignored]
+    # 计数以过滤后的可见条目为准，避免已忽略工单继续占用「我的待办」数字
+    my_open = max(0, int(s.get("my_open", len(raw_issues))) - len(ignored_visible))
+    urgent_high = sum(1 for r in issues if r.get("priority") in ("urgent", "high"))
     states = s.get("states") or {}
     priorities = s.get("priorities") or {}
     labels = s.get("labels") or {}
@@ -83,7 +88,8 @@ def build(ctx: Context) -> dict | None:
                 f"紧急/高优先级 {urgent_high} 单",
                 f"状态：{state_hint}",
                 f"数据更新于 {s.get('generated_at', '')[:16].replace('T', ' ')}",
-            ],
+            ] + ([f"已忽略 {len(ignored_visible)} 条（折叠不展示，可恢复）"]
+                 if ignored_visible else []),
             priority=[_row_item(r) for r in issues
                       if r.get("priority") in ("urgent", "high")],
             all_=[_row_item(r) for r in issues],
@@ -91,6 +97,8 @@ def build(ctx: Context) -> dict | None:
             dists=dists,
             note="口径：Plane 中指派给当前用户、状态组不在 已完成/已取消 的工单；"
                  "按优先级与最近更新排序，最多 40 条。数据来自 plane_snapshot.py 的本地快照，"
-                 "卡片不联网、不读取 API key；点击条目跳转对应工单网页。",
+                 "卡片不联网、不读取 API key；点击条目跳转对应工单网页。"
+                 " 已忽略工单按 (plane, 工单序号) 过滤，不计数、不展示、不进自动处理队列；"
+                 "状态/优先级/标签分布仍为快照统计口径。",
         ),
     }

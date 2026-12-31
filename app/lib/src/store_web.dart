@@ -28,6 +28,12 @@ class YuyanStore {
 
   Future<bool> rebuild() async => false;
 
+  /// H5 只做交互预览；状态不写服务端，避免让用户误以为已在桌面生效。
+  Future<bool> setNoticeStatus(String id, String status) async => false;
+
+  Future<bool> setItemIgnored(String source, String id,
+      {bool restore = false, String title = ''}) async => false;
+
   Future<Offset?> loadPosition() async => null;
 
   Future<void> savePosition(Offset p) async {}

@@ -1,6 +1,7 @@
 import 'dart:convert';
 
-/// widget_data.json 的 Dart 映射（schema 1）。
+/// widget_data.json 的 Dart 映射（schema 4，含 notices[] 事项流、
+/// ignored_items[] 条目级忽略与 conclusions[] 自动处理结论）。
 /// 数据源由 widget_data.py 的插件宿主产出：plugins/ 下加一个插件，sources 自动多一项，
 /// UI 与窗口层都无需改动。watch 数组供 store 轮询 mtime。
 class YuyanData {
@@ -10,6 +11,9 @@ class YuyanData {
     this.sources = const [],
     this.plugins = const [],
     this.watchFiles = const [],
+    this.notices = const [],
+    this.ignoredItems = const [],
+    this.conclusions = const [],
   });
 
   final int schema;
@@ -18,9 +22,50 @@ class YuyanData {
   final List<PluginMeta> plugins;
   /// 插件宿主展开后的监控路径（相对 YUYAN_HOME，目录以 / 结尾）
   final List<String> watchFiles;
+  /// 通用事项流（notify.py 产出、宿主带出）；待处理/已完成/已忽略。
+  final List<Notice> notices;
+  /// 条目级忽略（item_state.py 产出）：卡片明细已过滤，这里只供折叠区查看/恢复。
+  final List<IgnoredItem> ignoredItems;
+  /// 自动处理结论（item_state.py 产出）：能确认的给待确认方案，处理不了的给结论。
+  final List<Conclusion> conclusions;
 
   int get enabledPluginCount =>
       plugins.where((p) => p.enabled).length;
+
+  /// 待处理且未过期的事项；已完成/已忽略不再进入提醒与待处理列表。
+  List<Notice> activeNotices(DateTime now) => notices
+      .where((n) => n.status == 'active' && !n.isExpired(now))
+      .toList();
+
+  /// 处理台历史：含已完成/已忽略，供展开态回看。
+  List<Notice> recentNotices(DateTime now) => notices
+      .where((n) => n.status != 'active' || !n.isExpired(now))
+      .toList();
+
+  /// 展开态把「被点击的那张卡」置顶，其余保持插件 order 原序。
+  /// 收起态传 null 即恢复默认顺序；focusId 不存在（插件被移除后刷新）时原序返回。
+  /// 抽成纯函数便于单测覆盖，main.dart 只负责记录焦点与触发展开。
+  List<Source> sourcesWithFocus(String? focusId) {
+    if (focusId == null) return sources;
+    final hit = sources.where((s) => s.id == focusId).toList();
+    if (hit.isEmpty) return sources;
+    return [...hit, ...sources.where((s) => s.id != focusId)];
+  }
+
+  /// 结论按 (数据源 id, 条目 id) 索引，供卡片明细就地折叠展示。
+  /// 同一键只保留最后一条；item_state.py 按 source+id 唯一写入，正常数据不会重复。
+  late final Map<String, Conclusion> _conclusionsByItem = {
+    for (final c in conclusions) '${c.source}:${c.id}': c,
+  };
+
+  Conclusion? conclusionFor(String source, String id) =>
+      _conclusionsByItem['$source:$id'];
+
+  /// 某个数据源下的结论（条目 id → 结论），供 SourceCard 就地匹配明细行。
+  Map<String, Conclusion> conclusionsForSource(String source) => {
+        for (final c in conclusions)
+          if (c.source == source) c.id: c,
+      };
 
   factory YuyanData.parse(String text) {
     Map? raw;
@@ -45,10 +90,167 @@ class YuyanData {
               .toList()
           : const [],
       watchFiles: _strings(raw['watch']),
+      notices: raw['notices'] is List
+          ? (raw['notices'] as List)
+              .whereType<Map>()
+              .map((e) => Notice.parse(e))
+              .toList()
+          : const [],
+      ignoredItems: raw['ignored_items'] is List
+          ? (raw['ignored_items'] as List)
+              .whereType<Map>()
+              .map((e) => IgnoredItem.parse(e))
+              .toList()
+          : const [],
+      conclusions: raw['conclusions'] is List
+          ? (raw['conclusions'] as List)
+              .whereType<Map>()
+              .map((e) => Conclusion.parse(e))
+              .toList()
+          : const [],
     );
   }
 
   static YuyanData empty() => YuyanData();
+}
+
+/// 通用事项流里的一条任务。由 notify.py 写入 state/notices.json，
+/// widget_data.py 带出到顶层 notices[]；状态操作通过 notify.py 持久化。
+class Notice {
+  Notice({
+    this.id = '',
+    this.title = '',
+    this.body = '',
+    this.level = 'info',
+    this.source = '',
+    this.createdAt = '',
+    this.expiresAt = '',
+    this.problemKey = '',
+    this.status = 'active',
+    this.resolvedAt = '',
+  });
+
+  final String id;
+  final String title;
+  final String body;
+  /// info | warn，warn 时横幅用告警配色
+  final String level;
+  final String source;
+  /// ISO 8601 本地时间（无时区），如 2026-12-30T09:02:11
+  final String createdAt;
+  final String expiresAt;
+  final String problemKey;
+  /// active | done | ignored
+  final String status;
+  final String resolvedAt;
+
+  bool get isWarn => level == 'warn';
+  String get statusLabel => switch (status) {
+        'done' => '已完成',
+        'ignored' => '已忽略',
+        _ => '待处理',
+      };
+
+  bool isExpired(DateTime now) {
+    if (expiresAt.isEmpty) return false;
+    final dt = DateTime.tryParse(expiresAt);
+    return dt != null && !dt.isAfter(now);
+  }
+
+  /// 列表里的短时钟（09:02），解析失败回退空串。
+  String get shortClock {
+    if (createdAt.length < 16) return '';
+    return createdAt.substring(11, 16);
+  }
+
+  factory Notice.parse(Map raw) => Notice(
+        id: _str(raw['id']),
+        title: _str(raw['title']),
+        body: _str(raw['body']),
+        level: _str(raw['level'], 'info'),
+        source: _str(raw['source']),
+        createdAt: _str(raw['created_at']),
+        expiresAt: _str(raw['expires_at']),
+        problemKey: _str(raw['problem_key']),
+        status: _str(raw['status'], 'active'),
+        resolvedAt: _str(raw['resolved_at']),
+      );
+}
+
+/// 条目级忽略记录（state/ignored_items.json）：按 (source, id) 稳定匹配，
+/// 忽略后插件过滤该条目，默认折叠不展示；可从折叠区恢复。
+class IgnoredItem {
+  IgnoredItem({
+    this.source = '',
+    this.id = '',
+    this.title = '',
+    this.reason = '',
+    this.at = '',
+  });
+
+  final String source;
+  final String id;
+  final String title;
+  final String reason;
+  final String at;
+
+  factory IgnoredItem.parse(Map raw) => IgnoredItem(
+        source: _str(raw['source']),
+        id: _str(raw['id']),
+        title: _str(raw['title']),
+        reason: _str(raw['reason']),
+        at: _str(raw['at']),
+      );
+}
+
+/// 自动处理结论（state/conclusions.json）：助手逐条分析 Bug / 需求后写入。
+/// handoff=true 表示该条已转人工接入，AI 后续不再自动处理、不覆盖结论。
+class Conclusion {
+  Conclusion({
+    this.source = '',
+    this.id = '',
+    this.title = '',
+    this.status = 'unknown',
+    this.text = '',
+    this.action = '',
+    this.at = '',
+    this.handoff = false,
+    this.handoffAt = '',
+  });
+
+  final String source;
+  final String id;
+  final String title;
+  /// can_fix | need_help | unknown | done
+  final String status;
+  final String text;
+  final String action;
+  final String at;
+  final bool handoff;
+  final String handoffAt;
+
+  bool get isHandoff => handoff;
+
+  String get statusLabel => switch (status) {
+        'can_fix' => '可确认处理',
+        'need_help' => '需协同',
+        'done' => '已处理',
+        _ => '待判断',
+      };
+
+  bool get isActionable => status == 'can_fix';
+
+  factory Conclusion.parse(Map raw) => Conclusion(
+        source: _str(raw['source']),
+        id: _str(raw['id']),
+        title: _str(raw['title']),
+        status: _str(raw['status'], 'unknown'),
+        text: _str(raw['text']),
+        action: _str(raw['action']),
+        at: _str(raw['at']),
+        handoff: _bool(raw['handoff']),
+        handoffAt: _str(raw['handoff_at']),
+      );
 }
 
 /// 插件宿主登记的插件元信息（展示与自检用，不参与卡片渲染）。
@@ -221,6 +423,38 @@ class Item {
       );
 }
 
+/// 复制给 WorkBuddy 的任务上下文：条目本身 + 已有的自动处理结论，
+/// 独立成段、纯字符串拼接，便于直接粘贴到新会话继续处理。
+String taskContextText({
+  required String sourceName,
+  required String sourceId,
+  required Item item,
+  Conclusion? conclusion,
+}) {
+  final src = sourceName.isEmpty
+      ? sourceId
+      : (sourceId.isEmpty ? sourceName : '$sourceName ($sourceId)');
+  final b = StringBuffer()
+    ..writeln('【雨燕 · 待处理任务上下文】')
+    ..writeln('数据源：$src')
+    ..writeln('条目 ID：${item.id}')
+    ..writeln('标题：${item.title}');
+  if (item.tag.isNotEmpty) b.writeln('标签：${item.tag}');
+  if (item.meta.isNotEmpty) b.writeln('信息：${item.meta}');
+  if (item.url.isNotEmpty) b.writeln('链接：${item.url}');
+  if (conclusion != null) {
+    b.writeln('处理结论：${conclusion.statusLabel}'
+        '${conclusion.isHandoff ? '（已转人工接入）' : ''}');
+    if (conclusion.text.isNotEmpty) b.writeln('结论：${conclusion.text}');
+    if (conclusion.action.isNotEmpty) b.writeln('建议：${conclusion.action}');
+  } else {
+    b.writeln('处理结论：暂无（尚未自动处理）');
+  }
+  b.writeln('---');
+  b.writeln('请根据以上上下文继续处理这个任务。');
+  return b.toString();
+}
+
 class Dist {
   Dist({this.label = '', this.text = '', this.pct = 0, this.color = '#85b7eb'});
 
@@ -245,6 +479,9 @@ int _int(dynamic v, [int fallback = 0]) {
   if (v is num) return v.toInt();
   return int.tryParse(v?.toString() ?? '') ?? fallback;
 }
+
+bool _bool(dynamic v) =>
+    v == true || (v is String && v.toLowerCase() == 'true');
 
 List<String> _strings(dynamic v) => v is List
     ? v.map((e) => _str(e)).where((e) => e.isNotEmpty).toList()

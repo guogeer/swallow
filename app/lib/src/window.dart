@@ -23,6 +23,9 @@ class YuyanWindow with WindowListener {
   double posY = 0;
   bool expanded = false;
   int sourceCount = 1;
+  /// 收起态是否有通知横幅参与布局：影响 cardRect 高度与 XShape 输入区域，
+  /// 横幅出现/消失时由 main 通过 setExpanded 同步，仍不触发窗口 resize。
+  bool hasNotice = false;
   Size screen = const Size(1920, 1080);
 
   /// native 侧输入形状通道（cn.yuyan/window_shape），把透明区域设为点击穿透。
@@ -34,7 +37,8 @@ class YuyanWindow with WindowListener {
   bool _userDragging = false;
   Timer? _endDragTimer;
 
-  double get _collapsedH => YuyanConfig.collapsedHeight(sourceCount);
+  double get _collapsedH =>
+      YuyanConfig.collapsedHeight(sourceCount, hasNotice: hasNotice);
   static double get _dx => YuyanConfig.collapsedOffsetX; // 352
 
   bool get debugDrag => Platform.environment['YUYAN_DEBUG_DRAG'] == '1';
@@ -142,10 +146,15 @@ class YuyanWindow with WindowListener {
     }
   }
 
-  /// 展开/收起与数据源数量变化：只切布局 + 更新输入形状，绝不 resize。
-  Future<void> setExpanded(bool value, int sources) async {
+  /// 展开/收起、数据源数量与通知横幅变化：只切布局 + 更新输入形状，绝不 resize。
+  Future<void> setExpanded(
+    bool value,
+    int sources, {
+    bool hasNotice = false,
+  }) async {
     expanded = value;
     sourceCount = sources;
+    this.hasNotice = hasNotice;
     await applyInputShape();
   }
 

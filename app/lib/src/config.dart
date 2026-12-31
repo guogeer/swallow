@@ -26,21 +26,33 @@ class YuyanConfig {
   /// SourceCard 收起态严格按此高度裁切，绝不会因为内容溢出压到下一张卡。
   static const double sourceCardSlot = 124;
 
-  /// 收起态常驻小卡最多显示几张卡；超出的在底部提示「点击查看全部」，
-  /// 展开态（640×620 可滚动）展示全部数据源明细。数据源再增加也不会撑破画布。
+  /// 收起态常驻小卡最多显示几张卡；展开态（640×620 可滚动）展示全部数据源明细，
+  /// 数据源再增加也不会撑破画布。收起态不留底栏提示：整卡点击即展开并把点中的卡置顶。
   static const int collapsedVisibleSources = 3;
 
-  /// 窗口固定框架高度：外层 padding 20 + 卡片内边距 24 + 头部 30 + 底部栏 24
-  static const double shellChrome = 98;
+  /// 收起态固定框架高度：外层 padding 20 + 卡片内边距 24 + 头部 30。
+  /// 展开态的底栏 24 只在展开态渲染，不计入收起态高度。
+  static const double shellChrome = 74;
+
+  /// 收起态通知横幅的占位高度：横幅 46 + 与卡片列表的间距 8。
+  /// 有未处理通知时横幅占独立一行（不再绝对叠加遮挡第一张卡），
+  /// 收起态高度随之增加；窗口仍是恒定 640×620 透明画布，永不 resize。
+  static const double noticeBannerSlot = 54;
+
+  /// 横幅在 cardRect 内的顶部偏移：外层 padding 10 + shell 竖向 padding 12
+  /// + 标题栏 30 = 52，即紧贴标题栏下方、内容卡片之前。
+  static const double noticeTop = 52;
 
   /// 收起态卡片高度，与 cards.dart 的布局严格对齐。
-  /// 钳制可见卡数后最大 470，远小于 640×620 的透明画布，永不 resize。
-  static double collapsedHeight(int sourceCount) {
+  /// 钳制可见卡数后最大 446（含横幅 500），远小于 640×620 的透明画布，永不 resize。
+  static double collapsedHeight(int sourceCount, {bool hasNotice = false}) {
     final n = sourceCount < 1
         ? 1
         : (sourceCount > collapsedVisibleSources
             ? collapsedVisibleSources
             : sourceCount);
-    return shellChrome + sourceCardSlot * n;
+    return shellChrome +
+        sourceCardSlot * n +
+        (hasNotice ? noticeBannerSlot : 0);
   }
 }

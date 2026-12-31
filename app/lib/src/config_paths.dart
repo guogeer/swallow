@@ -40,6 +40,8 @@ class YuyanPaths {
       Platform.environment['YUYAN_POSITION_FILE'] ??
       _join(stateDir, ['widget_position.json']);
   static String get dataScript => _join(home, ['widget_data.py']);
+  static String get notifyScript => _join(home, ['notify.py']);
+  static String get itemStateScript => _join(home, ['item_state.py']);
 
   /// Python 数据层可执行名：Windows 用 python，其余用 python3
   static String get pythonExe => Platform.isWindows ? 'python' : 'python3';

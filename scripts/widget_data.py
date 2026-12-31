@@ -12,10 +12,16 @@
     并把所有插件的 watch 展开成 widget_data.json 顶层 watch 数组，供 Flutter 侧
     轮询 mtime；新增/删除插件或输入文件都无需改动 Dart 代码。
 
-输出契约（schema 1）
-    schema, generated_at, sources[], plugins[], watch[]
+输出契约（schema 4）
+    schema, generated_at, sources[], plugins[], watch[], notices[],
+    ignored_items[], conclusions[]
     source: id, name, badge, updated_at, link, subtitle, metrics[], hint, detail{}
            subtitle 可选，卡片副标题（如具体邮箱地址），为空时 UI 显示「时间 · 雨燕」
+    notice: id, title, body, level(info|warn), source, created_at, expires_at, status
+           通知流由 notify.py 写入 state/notices.json，宿主只读并带出；
+           过期过滤与「已关闭」状态在 Dart 侧，插件体系不感知通知。
+    ignored_items / conclusions: 条目级忽略与自动处理结论，由 item_state.py 写入，
+           宿主只读带出；插件通过 ctx.ignored_ids(source) 过滤明细并重算计数。
 """
 
 import glob
@@ -131,6 +137,70 @@ def _normalize(src: dict, plugin: dict) -> dict:
     return s
 
 
+def load_notices() -> list[dict]:
+    """读 notify.py 产出的通知流；文件不存在/损坏时返回空列表，不影响数据源卡片。"""
+    try:
+        with open(os.path.join(STATE_DIR, "notices.json"), encoding="utf-8") as f:
+            raw = json.load(f)
+        items = raw.get("notices") if isinstance(raw, dict) else None
+        if not isinstance(items, list):
+            return []
+        out = []
+        for n in items:
+            if not isinstance(n, dict) or not n.get("id"):
+                continue
+            out.append({
+                "id": str(n["id"]),
+                "title": str(n.get("title") or ""),
+                "body": str(n.get("body") or ""),
+                "level": "warn" if n.get("level") == "warn" else "info",
+                "source": str(n.get("source") or "yuyan"),
+                "created_at": str(n.get("created_at") or ""),
+                "expires_at": str(n.get("expires_at") or ""),
+                "problem_key": str(n.get("problem_key") or ""),
+                "status": str(n.get("status") or "active"),
+                "resolved_at": str(n.get("resolved_at") or ""),
+            })
+        return out[-20:]
+    except (OSError, ValueError):
+        return []
+
+
+def load_ignored_items() -> list[dict]:
+    """条目级忽略记录（供展开态折叠区查看与恢复）；损坏/缺失时返回空列表。"""
+    try:
+        with open(os.path.join(STATE_DIR, "ignored_items.json"), encoding="utf-8") as f:
+            items = json.load(f).get("items", {})
+        out = [
+            {"source": str(v.get("source") or ""), "id": str(v.get("id") or ""),
+             "title": str(v.get("title") or ""), "reason": str(v.get("reason") or ""),
+             "at": str(v.get("at") or "")}
+            for v in items.values() if isinstance(v, dict)
+        ]
+        return sorted(out, key=lambda x: x["at"], reverse=True)
+    except (OSError, ValueError, AttributeError):
+        return []
+
+
+def load_conclusions() -> list[dict]:
+    """自动处理结论（按 source+id 挂到明细行内折叠展示）；handoff 表示已转人工接入。"""
+    try:
+        with open(os.path.join(STATE_DIR, "conclusions.json"), encoding="utf-8") as f:
+            raw = json.load(f).get("conclusions", {})
+        out = [
+            {"source": str(v.get("source") or ""), "id": str(v.get("id") or ""),
+             "title": str(v.get("title") or ""), "status": str(v.get("status") or "unknown"),
+             "text": str(v.get("text") or ""), "action": str(v.get("action") or ""),
+             "at": str(v.get("at") or ""),
+             "handoff": bool(v.get("handoff")),
+             "handoff_at": str(v.get("handoff_at") or "")}
+            for v in raw.values() if isinstance(v, dict)
+        ]
+        return sorted(out, key=lambda x: x["at"], reverse=True)
+    except (OSError, ValueError, AttributeError):
+        return []
+
+
 def build_data(plugins: list[dict] | None = None) -> dict:
     from _sdk import Context
 
@@ -146,9 +216,15 @@ def build_data(plugins: list[dict] | None = None) -> dict:
                 sources.append(_normalize(src, p))
         except Exception as exc:
             _warn(f"数据源 {p['id']} 构建失败（已跳过）：{type(exc).__name__}: {exc}")
-    watch = expand_watch([w for p in plugins if p["enabled"] for w in p["watch"]])
+    # 通知流与条目级状态文件都纳入监控：写入后 Flutter 侧 180 秒内感知并重建。
+    extra_watch = ["state/notices.json", "state/ignored_items.json",
+                   "state/conclusions.json"]
+    watch = expand_watch(
+        [w for p in plugins if p["enabled"] for w in p["watch"]]
+        + extra_watch
+    )
     return {
-        "schema": 1,
+        "schema": 4,
         "generated_at": date.today().isoformat(),
         "sources": sources,
         "plugins": [
@@ -158,6 +234,9 @@ def build_data(plugins: list[dict] | None = None) -> dict:
             for p in plugins
         ],
         "watch": watch,
+        "notices": load_notices(),
+        "ignored_items": load_ignored_items(),
+        "conclusions": load_conclusions(),
     }
 
 
@@ -184,7 +263,7 @@ def main() -> None:
             state = "启用" if p["enabled"] else "停用"
             print(f"  - {p['id']:10s} {p['name']:12s} order={p['order']:<4d} {state} "
                   f"watch={p['watch']}")
-        print(f"[雨燕] 监控路径：{expand_watch([w for p in plugins if p['enabled'] for w in p['watch']])}")
+        print(f"[雨燕] 监控路径：{expand_watch([w for p in plugins if p['enabled'] for w in p['watch']] + ['state/notices.json', 'state/ignored_items.json', 'state/conclusions.json'])}")
         return
     data = rebuild()
     if "--print" in sys.argv:
@@ -194,7 +273,9 @@ def main() -> None:
         metrics = " / ".join(f"{m['label']} {m['value']}" for m in s["metrics"])
         print(f"[雨燕] {s['name']}：{metrics}；{s['hint']}")
     print(f"[雨燕] 小卡数据已写入：{WIDGET_DATA}"
-          f"（插件 {len(plugins)} 个 / 数据源 {len(data['sources'])} 个 / 监控 {len(data['watch'])} 项）")
+          f"（插件 {len(plugins)} 个 / 数据源 {len(data['sources'])} 个 / "
+          f"通知 {len(data['notices'])} 条 / 忽略 {len(data['ignored_items'])} 条 / "
+          f"结论 {len(data['conclusions'])} 条 / 监控 {len(data['watch'])} 项）")
 
 
 if __name__ == "__main__":

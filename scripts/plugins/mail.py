@@ -17,6 +17,7 @@ META = {
     "enabled": True,
     "watch": [
         "state/mail_snapshot.json",
+        "state/ignored_items.json",
     ],
 }
 
@@ -49,10 +50,16 @@ def build(ctx: Context) -> dict | None:
     s = ctx.read_json("state/mail_snapshot.json")
     if not s:
         return None
+    # 条目级忽略（item_state.py 产出）：过滤后的未读条目才参与明细与计数，
+    # 与 zentao.py / plane.py 口径一致；记录保留在 ignored_items.json 可恢复。
+    ignored = ctx.ignored_ids(META["id"])
+    recent_all = s.get("recent", [])[:25]
+    recent = [r for r in recent_all
+              if str(r.get("id", "")) not in ignored]
+    hidden = len(recent_all) - len(recent)
     after = int(s.get("unseen_after", 0))
     marked = int(s.get("marked_read", 0))
-    before = int(s.get("unseen_before", 0))
-    recent = s.get("recent", [])[:25]
+    visible_after = max(0, after - hidden)
     account = str(s.get("account") or "").strip()
     return {
         "id": META["id"],
@@ -63,16 +70,18 @@ def build(ctx: Context) -> dict | None:
         # 卡片副标题显示具体邮箱；为空时 UI 回退到「时间 · 雨燕」
         "subtitle": account,
         "metrics": [
-            metric("待留意未读", after),
+            metric("待留意未读", visible_after),
             metric("本次已标记", marked),
         ],
         # 小卡摘要只有一行（超出会省略号），完整口径放在展开态 summary / note
-        "hint": f"标记 {marked} 封 · 余 {after} 封待留意",
+        "hint": f"标记 {marked} 封 · 余 {visible_after} 封待留意"
+                + (f" · 已忽略 {hidden} 封" if hidden else ""),
         "detail": detail(
             summary=[
                 f"邮箱：{account}" if account else "邮箱：未标注",
-                f"待留意未读 {after} 封",
+                f"待留意未读 {visible_after} 封",
                 f"本次标记已读 {marked} 封",
+            ] + ([f"已忽略 {hidden} 封（折叠不展示，可恢复）"] if hidden else []) + [
                 "规则：系统/订阅通知 + 内部群发通知 + 群发周知 + 流程性文档 + 版本提测 + 指定发件人整批（工资/账号密码例外保留）",
                 "每 15 分钟随统一调度自动整理",
             ],
@@ -88,6 +97,9 @@ def build(ctx: Context) -> dict | None:
                  "其余非白名单且未命中主题特征的人工往来也保留未读。"
                  "仅改 \\Seen 标记，不删除、不移动邮件，脚本不读正文与附件。"
                  "数据来自 mail_triage.py 的本地快照，卡片不联网、不读取邮箱凭据。"
-                 "规则详见 MAIL-邮箱自动整理规范-v1.0.md。",
+                 "规则详见 MAIL-邮箱自动整理规范-v1.0.md。"
+                 "展开态明细右侧眼睛图标可忽略具体邮件：忽略后不计数、不展示，"
+                 "记录留在 state/ignored_items.json，可从「已忽略」折叠区恢复；"
+                 "忽略只改雨燕展示，不动邮箱里的 \\Seen 标记与邮件本身。",
         ),
     }

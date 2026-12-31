@@ -17,6 +17,8 @@ class YuyanWindow {
   double posY = 0;
   bool expanded = false;
   int sourceCount = 1;
+  /// 与桌面层同构：收起态通知横幅是否占独立一行。
+  bool hasNotice = false;
 
   bool get debugDrag => false;
 
@@ -30,12 +32,17 @@ class YuyanWindow {
           YuyanConfig.collapsedOffsetX,
           0,
           YuyanConfig.collapsedWidth,
-          YuyanConfig.collapsedHeight(sourceCount),
+          YuyanConfig.collapsedHeight(sourceCount, hasNotice: hasNotice),
         );
 
-  Future<void> setExpanded(bool value, int sources) async {
+  Future<void> setExpanded(
+    bool value,
+    int sources, {
+    bool hasNotice = false,
+  }) async {
     expanded = value;
     sourceCount = sources;
+    this.hasNotice = hasNotice;
   }
 
   void beginDrag() {}

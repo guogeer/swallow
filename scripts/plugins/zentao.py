@@ -92,7 +92,9 @@ def _dists(bugs: list[dict]) -> list[dict]:
 
 def build(ctx: Context) -> dict | None:
     snap = ctx.read_json("state/last_snapshot.json")
-    bugs = list(snap.get("bugs", {}).values())
+    ignored = ctx.ignored_ids(META["id"])
+    bugs = [b for b in snap.get("bugs", {}).values()
+            if str(b.get("id", "")) not in ignored]
     if not bugs and not snap:
         return None
     first_seen = snap.get("first_seen", {})
@@ -134,7 +136,7 @@ def build(ctx: Context) -> dict | None:
                 f"较上次新增 {added} 条",
                 f"较上次消除 {gone} 条",
                 "数据源：我的地盘 - 我的Bug（指派给我）",
-            ],
+            ] + ([f"已忽略 {len(ignored)} 条（折叠不展示，可恢复）"] if ignored else []),
             priority=[
                 item(b["id"], b.get("title", ""), f"{b.get('severity', '')} / 高",
                      _priority_meta(b, first_seen, today),
@@ -144,6 +146,7 @@ def build(ctx: Context) -> dict | None:
             all_=[_item(b, first_seen, today, base, with_id=True) for b in ordered],
             dists=_dists(bugs),
             note="口径：禅道「我的地盘 → 我的Bug」只读采集；新增/已消除依据本地快照对比得出。"
+                 " 已忽略条目按 (zentao, Bug ID) 过滤，不计数、不展示、不进自动处理队列。"
                  + (f" 完整报告：{report_path}" if report_path else ""),
         ),
     }

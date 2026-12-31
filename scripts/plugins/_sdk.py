@@ -53,6 +53,32 @@ class Context:
         except OSError:
             return ""
 
+    def ignored_ids(self, source_id: str) -> set[str]:
+        """条目级忽略集合（item_state.py 产出）。插件据此过滤明细并重算计数，
+        被忽略条目不计数、不展示、不进自动处理队列，但记录保留可恢复。"""
+        try:
+            with open(os.path.join(self.state_dir, "ignored_items.json"),
+                      encoding="utf-8") as f:
+                items = json.load(f).get("items", {})
+        except (OSError, ValueError, AttributeError):
+            return set()
+        prefix = f"{source_id}:"
+        return {
+            str(v.get("id") or k.split(":", 1)[-1])
+            for k, v in items.items()
+            if k.startswith(prefix) and isinstance(v, dict)
+        }
+
+    def conclusions(self) -> list[dict]:
+        """自动处理结论列表（item_state.py 产出），由宿主带出到顶层，插件不消费。"""
+        try:
+            with open(os.path.join(self.state_dir, "conclusions.json"),
+                      encoding="utf-8") as f:
+                raw = json.load(f).get("conclusions", {})
+            return [v for v in raw.values() if isinstance(v, dict)]
+        except (OSError, ValueError, AttributeError):
+            return []
+
     def glob(self, pattern: str) -> list[str]:
         """相对 home 的通配匹配，返回绝对路径（已排序）。"""
         return sorted(glob.glob(self.path(pattern), recursive=True))
